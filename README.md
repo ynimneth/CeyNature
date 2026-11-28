@@ -1,27 +1,56 @@
 # Ceynature Tours
 
-Ceynature Tours is a prelaunch web experience for thoughtful journeys through Sri Lanka. Phase 01 establishes the frontend foundation and a static, non-commercial landing page.
+Prelaunch foundation for Ceynature Tours — Sri Lanka Private Journeys. Phase 01 provides a React/Vite frontend, an Express/TypeScript API health endpoint, Tailwind brand tokens, and Prisma PostgreSQL scaffolding. Commercial inquiries, bookings, payments, and real email are disabled.
 
-## Local development
+## Requirements
 
-Requirements: Node.js 20+ and npm 10+.
+- Node.js 22.11+ (Node.js 26.13.1 verified)
+- npm 10+ (npm 11.20.0 verified)
+- PostgreSQL is optional for Phase 01; the health endpoint does not connect to it.
 
-```bash
+## Windows PowerShell setup
+
+```powershell
 npm install
-npm run dev
+Copy-Item .env.example .env
 ```
 
-Available checks:
+Run the frontend in one terminal:
 
-```bash
+```powershell
+npm run dev:frontend
+```
+
+Run the backend in a second terminal:
+
+```powershell
+npm run dev:backend
+```
+
+The frontend runs at `http://localhost:5173`. The API health check is `http://localhost:4000/api/v1/health`.
+
+## Validation
+
+```powershell
 npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
 
-The project intentionally has no live booking, payment, customer-data, or production integrations.
+Generate the Prisma client without connecting to PostgreSQL:
 
-## Project guidance
+```powershell
+npm run db:generate
+```
 
-The requested `AGENTS.md`, `REQUIREMENTS.md`, `PLANS.md`, and `CODEX_MASTER_PROMPT.md` were not present in the supplied workspace at Phase 01 start. Their absence and the assumptions used here are recorded in [docs/PROGRESS.md](docs/PROGRESS.md).
+The current Prisma schema only establishes the PostgreSQL datasource and generator; no migration or database connection is performed in Phase 01.
+
+## Architecture
+
+- `frontend/`: React, Vite, TypeScript, Tailwind CSS, Motion, and Lucide.
+- `backend/`: Node.js, Express, TypeScript, security middleware, health controller, and routes.
+- `backend/prisma/`: PostgreSQL datasource and Prisma client foundation for a later approved phase.
+- `docs/`: architecture decisions, progress, and asset provenance.
+
+No secrets belong in source control. Use `.env` locally; `.env.example` contains placeholders only. Prelaunch mode is mandatory until the owner authorizes commercial activation after required regulatory and legal clearance.
