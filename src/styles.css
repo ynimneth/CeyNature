@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=Playfair+Display:ital,wght@0,500;1,500&display=swap');
+
+:root { font-family: 'DM Sans', sans-serif; color: #f6f4ed; background: #163d35; font-synthesis: none; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+a { color: inherit; }
+.page-shell { min-height: 100vh; max-width: 1440px; margin: auto; padding: 2.4rem 6vw 1.5rem; display: flex; flex-direction: column; background: radial-gradient(circle at 78% 18%, #2e6b58 0, transparent 26rem), #163d35; }
+.nav, footer { display: flex; justify-content: space-between; align-items: center; letter-spacing: .08em; text-transform: uppercase; font-size: .7rem; }
+.brand { font-weight: 500; letter-spacing: .22em; text-decoration: none; }
+.nav-note { opacity: .7; }
+.hero { max-width: 760px; padding: 17vh 0 19vh; }
+.eyebrow { color: #cfce8c; letter-spacing: .18em; text-transform: uppercase; font-size: .7rem; margin: 0 0 1.5rem; }
+h1 { font-size: clamp(3.8rem, 9vw, 8.5rem); line-height: .94; font-weight: 400; letter-spacing: -.055em; margin: 0; }
+h1 em, h2 { font-family: 'Playfair Display', serif; font-weight: 500; }
+.intro { max-width: 390px; margin: 2.2rem 0; line-height: 1.65; color: #d1ddd4; }
+.hero-actions { display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap; }
+.button { display: inline-flex; gap: 1.8rem; align-items: center; padding: .85rem 1rem; text-decoration: none; font-size: .82rem; }
+.button-primary { color: #173e35; background: #cfce8c; }
+.launch-note { color: #9eb9a8; font-size: .72rem; }
+.values { border-top: 1px solid #5e8272; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem; padding: 2rem 0 5rem; }
+.values article span { color: #cfce8c; font-size: .7rem; }
+h2 { font-size: 1.65rem; margin: .65rem 0 .5rem; }
+.values p { max-width: 220px; margin: 0; color: #b8cdc0; line-height: 1.5; font-size: .88rem; }
+footer { border-top: 1px solid #5e8272; padding-top: 1rem; color: #9eb9a8; }
+@media (max-width: 650px) { .page-shell { padding-inline: 1.5rem; } .hero { padding: 18vh 0 16vh; } .values { grid-template-columns: 1fr; gap: 2rem; } .nav-note { display: none; } footer { font-size: .6rem; } }
