@@ -1,4 +1,4 @@
 import { Router } from 'express'
-import { getHealth } from '../controllers/health.controller.ts'
+import { getHealth, getReadiness } from '../controllers/health.controller.ts'
 
-export const healthRouter = Router().get('/', getHealth)
+export const healthRouter = Router().get('/', getHealth).get('/ready', getReadiness)
