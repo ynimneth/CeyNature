@@ -18,6 +18,7 @@ export const permissions = {
   viewAuditActivity: ['OWNER'],
   archiveTours: ['OWNER'],
   archiveContent: ['OWNER'],
+  archiveMedia: ['OWNER'],
 } satisfies Record<string, AuthUser['role'][]>
 
 export function hasPermission(permission: keyof typeof permissions, role: AuthUser['role']) {

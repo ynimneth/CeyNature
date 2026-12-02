@@ -1,3 +1,8 @@
+import { mkdtemp, readdir, rmdir, unlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import sharp from 'sharp'
+import { createMediaService } from './services/admin-media.service.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import express from 'express'
@@ -12,6 +17,7 @@ import { createDashboardRepository } from './repositories/dashboard.repository.t
 import { createAdminTourRepository } from './repositories/admin-tour.repository.ts'
 import { createContentRepository } from './repositories/admin-content.repository.ts'
 import { digestToken, idleTimeout } from './services/auth.service.ts'
+import { createAdminAccountService } from './services/admin-account.service.ts'
 import { hashPassword } from './services/password.ts'
 
 const testUrl = process.env.AUTH_TEST_DATABASE_URL
@@ -23,6 +29,7 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
   let db: PrismaClient
   let repository: ReturnType<typeof createAuthRepository>
   let app: ReturnType<typeof createApp>
+  let activationApp: ReturnType<typeof createApp>
   let disposable = false
   let ownerEmail: string
   const editorEmail = 'editor@example.test'
@@ -57,6 +64,7 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
     disposable = true
     repository = createAuthRepository(() => db)
     app = createApp(repository, origins, true)
+    activationApp = createApp(repository, origins, true, undefined, undefined, undefined, createAdminAccountService(() => db))
     const passwordHash = await hashPassword(password)
     await db.user.createMany({ data: [
       { name: 'Test editor', email: editorEmail, passwordHash, role: 'EDITOR' },
@@ -513,5 +521,204 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
       }
     })
   }
+
+  it('enforces pending setup and consumes one active credential under concurrent redemption', async () => {
+    const accounts=createAdminAccountService(()=>db)
+    const owner=await db.user.findUniqueOrThrow({where:{email:ownerEmail}})
+    const email='activation-'+randomBytes(6).toString('hex')+'@example.test'
+    const user=await accounts.create(owner.id,{email,name:'Activation fixture',role:'EDITOR'})
+    const activate=(token:string)=>request(activationApp).post('/api/v1/auth/activate').set('Origin',origin).send({token,password})
+    const stored=await db.userActivation.findUniqueOrThrow({where:{userId:user.id}})
+    expect(stored.tokenHash).toBe(digestToken(user.token))
+    expect(Buffer.from(user.token,'base64url')).toHaveLength(32)
+    await activate(user.token).expect(400)
+    await accounts.change(owner.id,user.id,'enable')
+    const pending=await db.user.findUniqueOrThrow({where:{id:user.id}})
+    expect(await repository.startSession({id:user.id,passwordHash:pending.passwordHash,role:'EDITOR'},digestToken('pending'),new Date(),new Date(Date.now()+60000))).toBeNull()
+    await login(email).expect(401)
+    const failing = createAdminAccountService(() => db, async () => { throw new Error('Synthetic audit failure') })
+    await expect(failing.redeem(user.token, password)).rejects.toThrow('Synthetic audit failure')
+    expect(await db.userActivation.findUnique({where:{userId:user.id}})).toMatchObject({tokenHash:digestToken(user.token)})
+    expect(await db.user.findUnique({where:{id:user.id}})).toMatchObject({passwordHash:pending.passwordHash})
+    expect(await db.auditLog.count({where:{entityId:user.id,action:'ADMIN_ACTIVATION_REDEEMED'}})).toBe(0)
+    await request(activationApp).post('/api/v1/auth/activate').set('Origin','https://untrusted.example').send({token:user.token,password}).expect(403)
+    const outcome=await Promise.all([activate(user.token),activate(user.token)])
+    expect(outcome.map(response=>response.status).sort()).toEqual([200,400])
+    expect(outcome[0].headers['cache-control']).toBe('private, no-store')
+    expect(await db.userActivation.findUnique({where:{userId:user.id}})).toBeNull()
+    expect(await db.auditLog.count({where:{entityId:user.id,action:'ADMIN_ACTIVATION_REDEEMED'}})).toBe(1)
+    await request(activationApp).post(prefix+'login').set('Origin',origin).set('X-Auth-Intent','login').send({email,password}).expect(200)
+    await expect(accounts.change(owner.id,owner.id,'reset')).rejects.toMatchObject({status:404})
+    await expect(accounts.change(owner.id,owner.id,'disable')).rejects.toMatchObject({status:404})
+    await expect(accounts.change(owner.id,owner.id,'role','EDITOR')).rejects.toMatchObject({status:404})
+    const stillOwner=await db.user.findUniqueOrThrow({where:{id:owner.id}})
+    expect([stillOwner.role,stillOwner.status,stillOwner.passwordHash]).toEqual([owner.role,owner.status,owner.passwordHash])
+  })
+
+  it('preserves activation and session invariants across replacement, rollback and account races', async () => {
+    const accounts=createAdminAccountService(()=>db)
+    const owner=await db.user.findUniqueOrThrow({where:{email:ownerEmail}})
+    const email='activation-race-'+randomBytes(6).toString('hex')+'@example.test'
+    const original=await accounts.create(owner.id,{email,name:'Activation race fixture',role:'ADMIN'})
+    await accounts.change(owner.id,original.id,'enable')
+    await db.userActivation.update({where:{userId:original.id},data:{createdAt:new Date(Date.now()-120000),expiresAt:new Date(Date.now()-60000)}})
+    await expect(accounts.redeem(original.token,password)).rejects.toMatchObject({status:400})
+    expect(await db.userActivation.count({where:{userId:original.id}})).toBe(1)
+    expect(await db.auditLog.count({where:{entityId:original.id,action:'ADMIN_ACTIVATION_REDEEMED'}})).toBe(0)
+    const issue=async()=>{
+      const result=await accounts.change(owner.id,original.id,'replace')
+      if (!('token' in result)) throw new Error('Expected credential')
+      return result
+    }
+    const replacement=await issue()
+    await expect(accounts.redeem(original.token,password)).rejects.toMatchObject({status:400})
+    await accounts.change(owner.id,original.id,'disable')
+    await expect(accounts.redeem(replacement.token,password)).rejects.toMatchObject({status:400})
+    await accounts.change(owner.id,original.id,'enable')
+    await expect(accounts.redeem(replacement.token,password)).rejects.toMatchObject({status:400})
+    const fresh=await issue()
+    const [redeemed,replaced]=await Promise.allSettled([accounts.redeem(fresh.token,password),issue()])
+    if (redeemed.status==='rejected') {
+      expect(replaced.status).toBe('fulfilled')
+      if(replaced.status==='fulfilled') await accounts.redeem(replaced.value.token,password)
+    } else expect(replaced.status).toBe('rejected')
+    expect(await db.userActivation.count({where:{userId:original.id}})).toBe(0)
+    const start=async()=>{
+      const account=await db.user.findUniqueOrThrow({where:{id:original.id}})
+      return repository.startSession({id:account.id,passwordHash:account.passwordHash,role:account.role},
+        digestToken(randomBytes(32).toString('hex')),new Date(),new Date(Date.now()+60000))
+    }
+    const [session]=await Promise.all([start(),accounts.change(owner.id,original.id,'disable')])
+    expect(await db.session.count({where:{userId:original.id,revokedAt:null}})).toBe(0)
+    if (session) expect(session.id).toBe(original.id)
+    await accounts.change(owner.id,original.id,'enable')
+    const old=await db.user.findUniqueOrThrow({where:{id:original.id}})
+    await Promise.all([start(),accounts.change(owner.id,original.id,'role','EDITOR')])
+    const stale=await repository.startSession({id:old.id,passwordHash:old.passwordHash,role:old.role},
+      digestToken(randomBytes(32).toString('hex')),new Date(),new Date(Date.now()+60000))
+    expect(stale).toBeNull()
+    expect((await db.user.findUniqueOrThrow({where:{id:original.id}})).role).toBe('EDITOR')
+    await accounts.change(owner.id,original.id,'reset')
+    expect(await db.session.count({where:{userId:original.id,revokedAt:null}})).toBe(0)
+    await accounts.change(owner.id,original.id,'enable')
+    await login(email).expect(401)
+  })
+
+  it('enforces reviewer roles, owner reauthentication and private audit projection', async () => {
+    const owner = await db.user.findUniqueOrThrow({where:{email:ownerEmail}})
+    await db.user.update({where:{email:editorEmail},data:{role:'EDITOR'}})
+    const safeApp = createApp(repository,origins,true,createDashboardRepository(()=>db),undefined,undefined,
+      createAdminAccountService(()=>db),undefined,()=>db)
+    const signed = async (email:string) => {
+      const result=await request(safeApp).post(prefix+'login').set('Origin',origin).set('X-Auth-Intent','login').send({email,password}).expect(200)
+      const cookie=getCookie(result.headers).split(';')[0]
+      const csrf=(await request(safeApp).get(prefix+'csrf').set('Cookie',cookie).expect(200)).body.data.token as string
+      return {cookie,csrf}
+    }
+    const ownerSession=await signed(ownerEmail)
+    const editorSession=await signed(editorEmail)
+    const admin='/api/v1/admin/users'
+    const audit='/api/v1/admin/audit-logs'
+    for(const path of [admin,audit]) {
+      await request(safeApp).get(path).expect(401)
+      await request(safeApp).get(path).set('Cookie',editorSession.cookie).expect(403)
+    }
+    const ownerPost=(path:string)=>request(safeApp).post(path).set('Cookie',ownerSession.cookie)
+      .set('Origin',origin).set('X-CSRF-Token',ownerSession.csrf)
+    await ownerPost(admin).send({}).expect(403)
+    const verified=await ownerPost(admin+'/reauthenticate').send({password}).expect(200)
+    const proof=verified.body.data.proof as string
+    const another=await signed(ownerEmail)
+    await request(safeApp).post(admin).set('Cookie',another.cookie).set('Origin',origin)
+      .set('X-CSRF-Token',another.csrf).set('X-Admin-Reauthentication',proof).send({}).expect(403)
+    await ownerPost(admin).set('X-Admin-Reauthentication',proof).send({name:'Invalid owner',email:'noowner@example.test',role:'OWNER'}).expect(400)
+    await ownerPost(admin+'/'+owner.id+'/disable').set('X-Admin-Reauthentication',proof).send({}).expect(404)
+    const userList=await request(safeApp).get(admin).set('Cookie',ownerSession.cookie).expect(200)
+    expect(userList.body.data.every((row:object)=>!Object.hasOwn(row,'passwordHash'))).toBe(true)
+    const log=await db.auditLog.create({data:{action:'UNRECOGNIZED_SECRET_FIXTURE',entityType:'Private fixture',
+      entityId:'unsafe historical field',actorId:owner.id,changeMetadata:{password:'synthetic sensitive fixture'}}})
+    const detail=await request(safeApp).get(audit+'/'+log.id).set('Cookie',ownerSession.cookie).expect('Cache-Control','private, no-store').expect(200)
+    expect(detail.body.data).toMatchObject({action:'OTHER',entityType:'Other',entityId:null})
+    expect(detail.body.data).not.toHaveProperty('changeMetadata')
+    expect(JSON.stringify(detail.body)).not.toContain('synthetic sensitive fixture')
+    await request(safeApp).get(audit+'?limit=101').set('Cookie',ownerSession.cookie).expect(400)
+    await request(safeApp).patch(audit+'/'+log.id).set('Cookie',ownerSession.cookie).send({}).expect(404)
+    const passwordPath='/api/v1/auth/password'
+    const passwordChange=()=>request(safeApp).post(passwordPath).set('Cookie',editorSession.cookie)
+      .set('Origin',origin).set('X-CSRF-Token',editorSession.csrf)
+    const next=randomBytes(32).toString('hex')
+    await passwordChange().send({current:'incorrect',next,confirmation:next}).expect(403)
+    await passwordChange().send({current:password,next,confirmation:next+'x'}).expect(400)
+    await passwordChange().send({current:password,next,confirmation:next}).expect(200)
+    await request(safeApp).get(prefix+'me').set('Cookie',editorSession.cookie).expect(401)
+    await request(safeApp).post(prefix+'login').set('Origin',origin).set('X-Auth-Intent','login').send({email:editorEmail,password}).expect(401)
+    await request(safeApp).post(prefix+'login').set('Origin',origin).set('X-Auth-Intent','login').send({email:editorEmail,password:next}).expect(200)
+    await db.user.update({where:{email:editorEmail},data:{passwordHash:await hashPassword(password)}})
+  })
+
+  it('validates uploads and protects private derivatives, references and lifecycle', async () => {
+    const storage=await mkdtemp(join(tmpdir(),'ceynature-media-test-'))
+    const media=createMediaService(()=>db,storage)
+    const mediaApp=createApp(repository,origins,true,createDashboardRepository(()=>db),
+      createAdminTourRepository(()=>db),kind=>createContentRepository(kind,()=>db),createAdminAccountService(()=>db),media,()=>db)
+    const url='/api/v1/admin/media'
+    const signedIn=async(email:string)=>{
+      const result=await request(mediaApp).post(prefix+'login').set('Origin',origin).set('X-Auth-Intent','login').send({email,password}).expect(200)
+      const cookie=getCookie(result.headers).split(';')[0]
+      const csrf=(await request(mediaApp).get(prefix+'csrf').set('Cookie',cookie).expect(200)).body.data.token as string
+      return {cookie,csrf}
+    }
+    const owner=await signedIn(ownerEmail)
+    const editor=await signedIn(editorEmail)
+    const png=await sharp({create:{width:16,height:10,channels:3,background:'#123D35'}}).png().toBuffer()
+    const send=(cookie:string,csrf:string)=>request(mediaApp).post(url).set('Cookie',cookie).set('Origin',origin).set('X-CSRF-Token',csrf)
+    const post=(path:string,identity:typeof owner)=>request(mediaApp).post(path).set('Cookie',identity.cookie).set('Origin',origin).set('X-CSRF-Token',identity.csrf)
+    await request(mediaApp).post(url).attach('image',png,'fixture.png').expect(401)
+    await send(editor.cookie,'bad').attach('image',png,'fixture.png').expect(403)
+    await send(editor.cookie,editor.csrf).set('Origin','https://bad.example').attach('image',png,'fixture.png').expect(403)
+    await send(editor.cookie,editor.csrf).field('altText','Fixture').attach('image',Buffer.from('<svg></svg>'),'fixture.png').expect(400)
+    await send(editor.cookie,editor.csrf).field('altText','Fixture').attach('image',Buffer.concat([png.subarray(0,12),Buffer.alloc(4)]),'bad.png').expect(400)
+    await send(editor.cookie,editor.csrf).field('altText','Fixture').attach('image',Buffer.alloc(10485761),'big.png').expect(413)
+    const marker=Buffer.from('000000086163544c000000010000000000000000','hex')
+    await send(editor.cookie,editor.csrf).field('altText','Fixture').attach('image',Buffer.concat([png.subarray(0,33),marker,png.subarray(33)]),'animated.png').expect(400)
+    const slug='media-fixture-'+randomBytes(6).toString('hex')
+    let mediaId:string|undefined
+    try {
+      const uploaded=(await send(editor.cookie,editor.csrf).field('altText','Synthetic image').attach('image',png,'Fixture.GIF').expect(201)).body.data
+      mediaId=uploaded.id as string
+      expect(uploaded).toMatchObject({sourceMimeType:'image/png',width:16,height:10})
+      expect(uploaded).not.toHaveProperty('storageKey')
+      const target=url+'/'+mediaId
+      await request(mediaApp).get(target+'/image').expect(401)
+      await request(mediaApp).get(url+'/invalid/image').set('Cookie',editor.cookie).expect(400)
+      await request(mediaApp).get(target+'/image?variant=thumb').set('Cookie',editor.cookie)
+        .expect('Content-Type',/image\/webp/).expect('Cache-Control','private, no-store').expect('X-Content-Type-Options','nosniff').expect(200)
+      await post(target+'/archive',editor).send({version:uploaded.updatedAt}).expect(403)
+      const tour=await db.tour.create({data:{slug,code:slug,title:'Fixture',shortDescription:'Fixture',detailedDescription:'Fixture',durationDays:1,durationNights:0,category:'Fixture',travelStyle:'Fixture',galleryImages:[],highlights:[],inclusions:[],exclusions:[]}})
+      const attach=(id:string|null,version:string)=>request(mediaApp).patch(url+'/attachments/tours/'+tour.id).set('Cookie',editor.cookie)
+        .set('Origin',origin).set('X-CSRF-Token',editor.csrf).send({mediaId:id,version})
+      const attached=(await attach(mediaId,tour.updatedAt.toISOString()).expect(200)).body.data
+      await post(target+'/archive',owner).send({version:uploaded.updatedAt}).expect(409)
+      expect((await db.tour.findUniqueOrThrow({where:{id:tour.id}})).coverMediaId).toBe(mediaId)
+      const publicTour=await request(mediaApp).get('/api/v1/tours/'+slug).expect(200)
+      expect(publicTour.body.data).not.toHaveProperty('coverMediaId')
+      expect(JSON.stringify(publicTour.body)).not.toContain(mediaId)
+      await attach(null,attached.updatedAt).expect(200)
+      const archived=(await post(target+'/archive',owner).send({version:uploaded.updatedAt}).expect(200)).body.data
+      const current=await db.tour.findUniqueOrThrow({where:{id:tour.id}})
+      await attach(mediaId,current.updatedAt.toISOString()).expect(409)
+      await post(target+'/restore',owner).send({version:archived.updatedAt}).expect(200)
+      const {body}=await request(mediaApp).get(url+'/reconcile').set('Cookie',owner.cookie).expect(200)
+      expect(body.data).toEqual({missing:0,untracked:0,unsafe:0})
+    } finally {
+      await db.tour.deleteMany({where:{slug}})
+      if(mediaId)await db.mediaAsset.delete({where:{id:mediaId}})
+      for(const leaf of await readdir(storage)){
+        expect(leaf).toMatch(/^[0-9a-f]{32}-(display|thumb)\.webp$/)
+        await unlink(join(storage,leaf))
+      }
+      await rmdir(storage)
+    }
+  })
 
 })

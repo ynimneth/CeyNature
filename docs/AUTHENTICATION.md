@@ -53,6 +53,9 @@ The current limiter counts up to five attempts per normalized account and 20 per
 | Archive a tour draft or restore it to draft | Yes | — | — |
 | View, create and edit destination, experience and journal drafts and previews | Yes | Yes | Yes |
 | Archive or restore an eligible destination, experience or journal draft | Yes | — | — |
+| View, upload, edit and select private media | Yes | Yes | Yes |
+| Archive or restore media | Yes | — | — |
+| Manage eligible users and sessions or view full audit logs | Yes | — | — |
 | Edit drafts | Yes | Yes | Yes |
 | Publish content | Yes | Yes | — |
 | Manage users, roles and sensitive business settings | Yes | — | — |

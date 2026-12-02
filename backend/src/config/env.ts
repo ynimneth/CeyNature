@@ -13,6 +13,10 @@ const envSchema = z.object({
   }).default('http://localhost:5173'),
   PRELAUNCH_MODE: z.string().default('true').transform((value) => value !== 'false'),
   DATABASE_URL: z.url().refine(value => /^postgres(?:ql)?:\/\//.test(value)).optional(),
+  MEDIA_STORAGE_DIR: z.string().trim().min(1).default('.media-storage'),
+  MEDIA_MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).max(10485760).default(10485760),
+  MEDIA_MAX_IMAGE_PIXELS: z.coerce.number().int().min(1024).max(32000000).default(32000000),
+  MEDIA_STORAGE_MAX_BYTES: z.coerce.number().int().min(1048576).max(10000000000).default(536870912),
 }).refine(config => config.NODE_ENV !== 'production'
   || (config.FRONTEND_ORIGIN.startsWith('https://') && Boolean(config.DATABASE_URL)),
   { message: 'Production requires an HTTPS FRONTEND_ORIGIN and DATABASE_URL.' })

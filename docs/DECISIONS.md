@@ -93,3 +93,9 @@ Phase 04D reuses Tour, ItineraryDay, Destination and AuditLog without a migratio
 ## ADR-024: Shared private draft lifecycle for editorial content
 
 Destination, Experience and BlogPost reuse transactional creation markers and optimistic locking. Retain those creation markers while the matching records remain drafts. The public catalog includes existing demo drafts in PRELAUNCH and suppresses newer private drafts, including private destination names and slugs in tour details and tour destination filters. OWNER may archive only unreferenced destination drafts. The destination update and itinerary validation use conflicting PostgreSQL row locks to preserve existing links during concurrent changes. Existing media references remain read-only.
+
+## Proposed ADR-025: Managed covers and one-time admin activation
+
+Use optional managed cover relations alongside existing image fields. Keep new media private during PRELAUNCH and store sanitized derivatives outside the web root. Add expiring, digest-only activation credentials for non-OWNER accounts. The migration and dependencies await explicit owner approval. See the [Phase 04F proposal](PHASE_04F_FINAL_REPORT.md).
+
+The owner approved the exact SQL and dependency pins. The activation row persists as the pending marker until successful redemption. Deactivation retires its credential while preserving the marker. The database-backed user-row lock coordinates redemption, enable/disable, replacement and revocation with session admission.

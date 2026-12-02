@@ -9,6 +9,7 @@ const listSelect = {
 } satisfies Prisma.TourSelect
 
 const detailSelect = {
+  coverMediaId: true,
   ...listSelect, shortDescription: true, detailedDescription: true, travelStyle: true,
   highlights: true, inclusions: true, exclusions: true, coverImage: true, galleryImages: true, createdAt: true,
   itineraryDays: {

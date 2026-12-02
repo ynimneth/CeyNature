@@ -13,12 +13,12 @@ async function audit(db: Prisma.TransactionClient, action: AuditAction, actorId?
 
 export function createAuthRepository(client: () => PrismaClient = getPrismaClient) {
   return {
-    findUser: (email: string) => client().user.findUnique({ where: { email }, select: { id: true, status: true, passwordHash: true } }),
+    findUser: (email: string) => client().user.findUnique({ where: { email }, select: { id: true, role: true, status: true, passwordHash: true } }),
     audit: (action: AuditAction, actorId?: string) => audit(client(), action, actorId),
-    startSession: async (identity: { id: string; passwordHash: string }, tokenHash: string, now: Date, expiresAt: Date, previousHash?: string) =>
+    startSession: async (identity: { id: string; passwordHash: string; role: AuthUser['role'] }, tokenHash: string, now: Date, expiresAt: Date, previousHash?: string) =>
       client().$transaction(async tx => {
         const { count } = await tx.user.updateMany({
-          where: { ...identity, status: 'ACTIVE' }, data: { lastLoginAt: now },
+          where: { ...identity, status: 'ACTIVE', activation: { is: null } }, data: { lastLoginAt: now },
         })
         if (!count) return null
         const user = await tx.user.findUniqueOrThrow({ where: { id: identity.id }, select: profile })
@@ -37,7 +37,7 @@ export function createAuthRepository(client: () => PrismaClient = getPrismaClien
       where: { tokenHash },
       select: {
         id: true, createdAt: true, expiresAt: true, revokedAt: true, lastActivityAt: true,
-        user: { select: { ...profile, status: true } },
+        user: { select: { ...profile, status: true, activation: { select: { userId: true } } } },
       },
     }),
     touchSession: (id: string, now: Date, before: Date) => client().session.updateMany({

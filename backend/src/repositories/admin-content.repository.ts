@@ -22,7 +22,7 @@ export function createContentRepository(kind: ContentKind, client = getPrismaCli
   const label = column(config.label)
   const category = column(config.category)
   const summary = column(config.summary)
-  const detailFields = Prisma.join(['id','slug','publicationStatus','createdAt','updatedAt',...config.fields].map(column))
+  const detailFields = Prisma.join(['id','slug','publicationStatus','createdAt','updatedAt','coverMediaId',...config.fields].map(column))
   const id = Prisma.sql`id`
   const fieldValue = (value: Scalar) => Array.isArray(value)
     ? Prisma.sql`ARRAY[${value.length ? Prisma.join(value) : Prisma.empty}]::text[]`

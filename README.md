@@ -39,6 +39,8 @@ Open [Tour management](http://localhost:5173/admin/tours) for drafts, itinerarie
 
 Use [Destinations](http://localhost:5173/admin/destinations), [Experiences](http://localhost:5173/admin/experiences) and [Travel Journal](http://localhost:5173/admin/journal) for private drafts and saved previews. See the [admin guide](docs/ADMIN_GUIDE.md) and [content API](docs/API.md#phase-04e-content-management).
 
+Phase 04F adds [Media library](http://localhost:5173/admin/media), [User management](http://localhost:5173/admin/users) and [Audit logs](http://localhost:5173/admin/audit-logs). See [private media storage](docs/MEDIA_STORAGE.md) and the [account setup workflow](docs/USER_MANAGEMENT.md).
+
 ## Validation
 
 ```powershell

@@ -19,6 +19,7 @@ export type TourDay = DayInput & {
   destination: (DestinationOption & { publicationStatus: TourStatus }) | null
 }
 export type TourDetail = TourSummary & TourFields & {
+  coverMediaId?: string | null
   createdAt: string; coverImage: string | null; galleryImages: string[]; itineraryDays: TourDay[]
 }
 export type TourList = { data: TourSummary[]; meta: { page: number; limit: number; total: number; totalPages: number } }

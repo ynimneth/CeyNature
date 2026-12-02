@@ -6,6 +6,8 @@ Phase 04D is implemented and functionally verified locally. Development full-row
 
 Phase 04E was authorized from commit efd68b4. Phase 04F requires explicit owner approval. The Phase 04D historical preservation limitation remains documented in its original report.
 
+Phase 04F is complete and technically verified. See the [final report](PHASE_04F_FINAL_REPORT.md). Phase 04G requires explicit owner approval.
+
 | Phase | Deliverable | Acceptance criteria |
 | --- | --- | --- |
 | 04A | Audit and database foundation | Classify current code, verify baseline API and tools, apply reviewed additive migration after backup, regenerate the client, and verify migration status and existing data preservation. |

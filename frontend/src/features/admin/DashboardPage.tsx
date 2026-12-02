@@ -99,6 +99,17 @@ export function DashboardPage() {
       </div>
     </section>}
 
+    {data?.media && <section className="grid gap-3 sm:grid-cols-2" aria-label="Administration statistics">
+      <article className={surface + ' p-4'}>
+        <Link to="/admin/media" className="font-semibold underline">Media library</Link>
+        <p className="mt-1 text-sm">{data.media.active} active · {data.media.archived} archived</p>
+      </article>
+      {data.users&&<article className={surface + ' p-4'}>
+        <Link to="/admin/users" className="font-semibold underline">User management</Link>
+        <p className="mt-1 text-sm">{data.users.active} active · {data.users.disabled} disabled</p>
+      </article>}
+    </section>}
+
     {state.status !== 'loading' && !data && <div className={surface + ' p-4'}>
       <p role="alert" className="mb-3 text-sm font-semibold text-red-800">
         {state.status === 'forbidden' ? 'You do not have permission to view this dashboard.' : 'Dashboard information could not be retrieved.'}

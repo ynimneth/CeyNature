@@ -256,3 +256,11 @@ Status: implemented and functionally verified locally. Development full-row pres
 - Added authenticated editorial workflows for three existing Prisma models, with saved previews, optimistic concurrency, atomic audit events, draft privacy and owner-only archive and restore.
 - Captured a private pre-change snapshot and verified all 19 per-table SHA-256 digests matched after implementation. All 18 foreign-key counts matched, with zero orphans. No migration or new dependency was needed.
 - See the [final verification report](PHASE_04E_FINAL_REPORT.md). Phase 04F requires explicit approval.
+
+## Phase 04F — Approval checkpoint
+
+The Phase 04F brief was received at clean dev commit 263d641. The proposed dependency pins and additive SQL await explicit approval. Isolated rollback rehearsal passed, all 19 development digests and three logo hashes matched, and the 27-test baseline passed. See the [approval proposal](PHASE_04F_FINAL_REPORT.md).
+
+Conditional approval arrived. The pre-apply activation safeguard is unresolved because the proposed workflow starts accounts disabled, the new condition forbids activation while disabled, and redemption behavior has yet to be verified in isolation. No development apply was attempted.
+
+The owner approved the explicit enable-before-redemption workflow. The activation safeguards passed in isolation. After backup and an isolated restore rehearsal, the exact approved migration applied and preservation checks passed. Media, user and audit workflows now pass local verification. The [final report](PHASE_04F_FINAL_REPORT.md) records 31 passing tests and the separately verified session activity change. Phase 04G requires explicit approval.

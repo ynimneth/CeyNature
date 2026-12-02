@@ -14,8 +14,19 @@ import { TourCreatePage, TourRecordPage } from './features/admin/tours/TourPages
 import { ContentList } from './features/admin/content/ContentList'
 import { ContentRecord } from './features/admin/content/ContentRecord'
 
+import { MediaListPage, MediaRecordPage } from './features/admin/operations/MediaPages'
+import { AccountListPage, AccountRecordPage, CredentialsPage } from './features/admin/operations/AccountPages'
+import { AuditListPage, AuditDetailPage } from './features/admin/operations/AuditPages'
+
 export function App() {
-  return <BrowserRouter><Routes><Route element={<AuthProvider />}><Route path="/admin/login" element={<AdminLoginPage />} /><Route element={<ProtectedAdminRoute roles={['OWNER', 'ADMIN', 'EDITOR']} />}><Route path="/admin" element={<AdminLayout />}><Route index element={<DashboardPage />} />{(['destinations', 'experiences', 'journal'] as const).map(kind => <Route key={kind} path={kind}>
+  return <BrowserRouter><Routes><Route element={<AuthProvider />}><Route path="/admin/login" element={<AdminLoginPage />} /><Route path="/admin/activate" element={<CredentialsPage mode="activation"/>}/><Route element={<ProtectedAdminRoute roles={['OWNER', 'ADMIN', 'EDITOR']} />}><Route path="/admin" element={<AdminLayout />}><Route index element={<DashboardPage />} /><Route path="media" element={<MediaListPage/>}/><Route path="media/upload" element={<MediaRecordPage mode="upload"/>}/>
+  <Route path="media/:id" element={<MediaRecordPage mode="detail"/>}/><Route path="media/:id/edit" element={<MediaRecordPage mode="edit"/>}/>
+  <Route path="password" element={<CredentialsPage mode="password"/>}/>
+  <Route element={<ProtectedAdminRoute roles={['OWNER']}/>}>
+    <Route path="users" element={<AccountListPage/>}/><Route path="users/new" element={<AccountRecordPage mode="new"/>}/>
+    <Route path="users/:id" element={<AccountRecordPage mode="detail"/>}/><Route path="users/:id/edit" element={<AccountRecordPage mode="edit"/>}/>
+    <Route path="audit-logs" element={<AuditListPage/>}/><Route path="audit-logs/:id" element={<AuditDetailPage/>}/>
+  </Route>{(['destinations', 'experiences', 'journal'] as const).map(kind => <Route key={kind} path={kind}>
     <Route index element={<ContentList key={kind} kind={kind} />} />
     <Route path="new" element={<ContentRecord kind={kind} mode="new" />} />
     <Route path=":id" element={<ContentRecord kind={kind} mode="detail" />} />

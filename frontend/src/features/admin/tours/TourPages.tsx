@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { getAdminTour, writeTour, type TourDetail } from '../../../services/admin-tour-api'
 import { AuthApiError } from '../../../services/auth-api'
 import { useAuth } from '../../auth/AuthContext'
+import { CoverPicker } from '../operations/CoverPicker'
+import { imageUrl } from '../../../services/admin-operations-api'
 import { ItineraryEditor } from './ItineraryEditor'
 import { TourForm } from './TourForm'
 import { action, formatDate, panel, tourMessage, useTourRequest } from './tour-helpers'
@@ -61,6 +63,8 @@ function TourRecord({ initial, mode }: { initial: TourDetail; mode: 'detail' | '
     {error && <RequestError message={error} retry={undefined} />}
     {mode === 'edit' ? draft ? <div className="space-y-7">
       <TourForm tour={tour} saved={result => { setTour(result); setMessage('Tour changes saved.') }} />
+      <CoverPicker kind="tours" id={tour.id} version={tour.updatedAt} current={tour.coverMediaId}
+        saved={result=>setTour(current=>({...current,...result}))}/>
       <ItineraryEditor tour={tour} saved={setTour} />
     </div> : <RequestError message="Only draft tours can be edited." /> : <TourContent tour={tour} preview={preview} />}
   </>
@@ -70,6 +74,7 @@ function TourContent({ tour, preview }: { tour: TourDetail; preview: boolean }) 
   const destinationNames = [...new Set(tour.itineraryDays.flatMap(day => day.destination ? [day.destination.name] : []))]
   const media = [tour.coverImage, ...tour.galleryImages].filter(Boolean)
   return <div className="space-y-4 break-words">
+    {tour.coverMediaId&&<img crossOrigin="use-credentials" src={imageUrl(tour.coverMediaId,'display')} alt="Managed tour cover" className="max-h-96 max-w-full object-contain"/>}
     <section className={panel} aria-label="General details">
       <div className="mb-3 flex flex-wrap items-center gap-2"><Status value={tour.publicationStatus} />
         <p className="text-sm">{tour.category} · {tour.travelStyle} · {tour.durationDays} days / {tour.durationNights} nights</p>

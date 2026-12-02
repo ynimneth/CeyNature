@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminSidebar } from './AdminSidebar'
 import { useDashboard } from './useDashboard'
@@ -8,6 +8,7 @@ import { modules } from './content/content-fields'
 import type { ContentKind } from '../../services/admin-content-api'
 
 export type DashboardContext = ReturnType<typeof useDashboard>
+const operations = {media:'Media library',users:'User management','audit-logs':'Audit logs',password:'Change password'}
 
 export function AdminLayout() {
   const { state, logout } = useAuth()
@@ -15,7 +16,8 @@ export function AdminLayout() {
   const { pathname } = useLocation()
   const resource = pathname.split('/')[2]
   const section = resource === 'tours' ? 'Tours'
-    : Object.hasOwn(modules, resource) ? modules[resource as ContentKind].heading : 'Dashboard'
+    : Object.hasOwn(modules, resource) ? modules[resource as ContentKind].heading
+    : Object.hasOwn(operations, resource) ? operations[resource as keyof typeof operations] : 'Dashboard'
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -89,6 +91,7 @@ export function AdminLayout() {
               <ChevronDown aria-hidden="true" size={16} className="shrink-0" />
             </summary>
             <div className="absolute right-0 z-10 w-48 max-w-[80vw] rounded border border-forest/15 bg-white p-2 shadow-sm">
+              <Link to="/admin/password" className="flex min-h-11 items-center rounded px-2 text-sm font-semibold hover:bg-forest/5">Change password</Link>
               <button type="button" onClick={signOut} disabled={signingOut} className="flex min-h-11 w-full items-center gap-2 rounded px-2 text-left text-sm font-semibold hover:bg-forest/5">
                 <LogOut aria-hidden="true" size={17} /> {signingOut ? 'Signing out…' : 'Sign out'}
               </button>

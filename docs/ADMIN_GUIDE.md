@@ -27,6 +27,8 @@ Open [Admin login](http://localhost:5173/admin/login) and sign in with your exis
 
 ## Owner review
 
+Phase 04F adds [Media library](MEDIA_MANAGEMENT.md), [User management](USER_MANAGEMENT.md) and [Audit logs](AUDIT_LOG_MANAGEMENT.md). Use the authorized isolated database and a separate temporary storage root for mutation checks.
+
 The Tours workspace supports draft creation, editing, itinerary management and protected previews. OWNER can also archive or restore a draft. See [Tour management](TOUR_MANAGEMENT.md) for workflows and safe testing instructions.
 
 Destinations, Experiences and Travel Journal now support draft workflows. Sign in at `http://localhost:5173/admin/login`; the workspaces are `/admin/destinations`, `/admin/experiences` and `/admin/journal`. Use the existing development account for a read-only review of saved records. For mutation checks, use an isolated synthetic account and try create, edit, preview, archive and restore. The isolated PowerShell command is documented in the [Phase 04B report](PHASE_04B_FINAL_REPORT.md#re-run-on-windows-powershell).

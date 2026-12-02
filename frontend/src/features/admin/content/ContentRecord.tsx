@@ -7,6 +7,8 @@ import { formatDate, input, panel, primary, tourMessage, useTourRequest, useUnsa
 import { RequestError, Status } from '../tours/tour-ui'
 import { suggestTourSlug } from '../tours/tour-form-data'
 import { modules } from './content-fields'
+import { CoverPicker } from '../operations/CoverPicker'
+import { imageUrl } from '../../../services/admin-operations-api'
 
 function field(record: SavedRecord | undefined, name: string) {
   const value: unknown = record?.[name as keyof SavedRecord]
@@ -98,6 +100,8 @@ function ContentView({ kind, mode, initial }: { kind: ContentKind; mode: 'new' |
     {mode === 'edit' && !draft && <p role="alert">Only drafts can be edited.</p>}
     {notice && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-950">{notice}</p>}
     {error && <RequestError message={error} />}
+    {mode==='edit'&&draft&&record&&<CoverPicker kind={kind} id={record.id} current={record.coverMediaId} version={record.updatedAt}
+      saved={result=>setRecord({...record,...result})}/>}
     {form ? <form className={panel + ' space-y-4'} onSubmit={save} onChange={event => {
       setDirty(true)
       if (record || !(event.target instanceof HTMLInputElement)) return
@@ -121,6 +125,7 @@ function ContentView({ kind, mode, initial }: { kind: ContentKind; mode: 'new' |
         <Link className={primary} to={base + path}>Cancel</Link>
       </div>
     </form> : record && <article className={panel + ' space-y-4 break-words'}>
+      {record.coverMediaId&&<img crossOrigin="use-credentials" src={imageUrl(record.coverMediaId,'display')} alt="Managed content cover" className="max-h-96 max-w-full object-contain"/>}
       {mode !== 'preview' && <div className="flex flex-wrap items-center gap-2">
         <Status value={record.publicationStatus} /><span className="text-sm">{record.slug} · Updated {formatDate(record.updatedAt)}</span>
         {record.itineraryCount !== undefined && <p className="text-sm">{record.itineraryCount} itinerary links</p>}

@@ -7,7 +7,7 @@ const base = z.object({
   updatedAt: z.iso.datetime(), itineraryCount: z.number().int().nonnegative().optional(),
 })
 const summary = base.extend({ label: z.string(), category: z.string() })
-const detail = base.extend({ createdAt: z.iso.datetime() })
+const detail = base.extend({ createdAt: z.iso.datetime(), coverMediaId: z.uuid().nullish() })
 const text = z.string()
 const detailSchemas = {
   destinations: detail.extend({ name: text, region: text, shortDescription: text, detailedDescription: text,

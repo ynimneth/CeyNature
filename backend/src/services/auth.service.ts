@@ -31,7 +31,7 @@ export function createAuthService(repository: AuthRepository, clock = Date.now) 
         const token = randomBytes(32).toString('base64url')
         const now = clock()
         const user = await repository.startSession(
-          { id: identity.id, passwordHash: identity.passwordHash }, digestToken(token),
+          { id: identity.id, passwordHash: identity.passwordHash, role: identity.role }, digestToken(token),
           new Date(now), new Date(now + sessionLifetime), previousToken ? digestToken(previousToken) : undefined,
         )
         if (user) return { token, user }
@@ -47,7 +47,7 @@ export function createAuthService(repository: AuthRepository, clock = Date.now) 
       if (!token) return null
       const session = await repository.findSession(digestToken(token))
       const now = clock()
-      if (!session || session.revokedAt || session.expiresAt.getTime() <= now || session.user.status !== 'ACTIVE') return null
+      if (!session || session.revokedAt || session.expiresAt.getTime() <= now || session.user.status !== 'ACTIVE' || session.user.activation) return null
       const activity = (session.lastActivityAt ?? session.createdAt).getTime()
       if (activity <= now - idleTimeout) return null
       if (activity <= now - activityInterval) {

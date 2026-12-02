@@ -9,6 +9,8 @@ const dashboardSchema = z.object({
   content: z.object({ tours: breakdown, destinations: breakdown, experiences: breakdown, journalPosts: breakdown }),
   system: z.object({ database: z.literal('connected'), prelaunch: z.boolean() }),
   permissions: z.object({ canViewAuditActivity: z.boolean() }),
+  media: z.object({active:count,archived:count}).optional(),
+  users: z.object({active:count,disabled:count}).optional(),
   recentActivity: z.array(z.object({ label: z.string(), timestamp: z.iso.datetime() })).max(10).optional(),
 }).refine(value => value.permissions.canViewAuditActivity === (value.recentActivity !== undefined))
 

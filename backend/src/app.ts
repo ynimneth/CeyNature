@@ -14,9 +14,16 @@ import { createAdminTourRouter } from './routes/admin-tour.routes.ts'
 import { createAdminTourRepository } from './repositories/admin-tour.repository.ts'
 import { createAdminContentRouter } from './routes/admin-content.routes.ts'
 import { createContentRepository } from './repositories/admin-content.repository.ts'
+import { createAdminAccountRoutes } from './routes/admin-account.routes.ts'
+import { createAdminAccountService } from './services/admin-account.service.ts'
+import { createAdminMediaRoutes } from './routes/admin-media.routes.ts'
+import { createMediaService } from './services/admin-media.service.ts'
+import { createAdminAuditRoutes } from './routes/admin-audit.routes.ts'
+import { getPrismaClient } from './services/prisma.ts'
 
 export function createApp(authRepository = createAuthRepository(), origins = trustedOrigins, allowLocalHttp = localHttp,
-  dashboardRepository = createDashboardRepository(), tourRepository = createAdminTourRepository(), contentRepository = createContentRepository) {
+  dashboardRepository = createDashboardRepository(), tourRepository = createAdminTourRepository(), contentRepository = createContentRepository,
+  accountService = createAdminAccountService(), mediaService = createMediaService(), auditClient = getPrismaClient) {
   const app = express()
   const auth = createAuthController(authRepository, allowLocalHttp)
   app.disable('x-powered-by')
@@ -25,14 +32,17 @@ export function createApp(authRepository = createAuthRepository(), origins = tru
     origin: (origin, callback) => callback(null, Boolean(origin && origins.has(origin))),
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT'],
-    allowedHeaders: ['Content-Type', 'X-Auth-Intent', 'X-CSRF-Token'],
+    allowedHeaders: ['Content-Type', 'X-Auth-Intent', 'X-CSRF-Token', 'X-Admin-Reauthentication'],
   }))
+  app.use('/api/v1', createAdminAccountRoutes(auth.authenticate, authRepository, origins, accountService))
   app.use('/api/v1/auth', (_request, response, next) => {
     response.set('Cache-Control', 'no-store')
     next()
   }, express.json({ limit: '4kb' }), createAuthRouter(authRepository, origins, auth))
   app.use('/api/v1/admin', createDashboardRouter(auth.authenticate, authRepository, dashboardRepository))
   app.use('/api/v1/admin/tours', createAdminTourRouter(auth.authenticate, authRepository, tourRepository, origins))
+  app.use('/api/v1/admin/media', createAdminMediaRoutes(auth.authenticate, authRepository, origins, mediaService))
+  app.use('/api/v1/admin/audit-logs', createAdminAuditRoutes(auth.authenticate, authRepository, auditClient))
   app.use('/api/v1/admin', createAdminContentRouter(auth.authenticate, authRepository, origins, contentRepository))
   app.use(express.json({ limit: '100kb' }))
   app.use('/api/v1/health', healthRouter)

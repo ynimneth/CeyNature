@@ -5,10 +5,11 @@ import type { AuthUser } from '../repositories/auth.repository.ts'
 import { type ActivityAction, type DashboardRepository } from '../repositories/dashboard.repository.ts'
 import { tourActivityLabels } from './admin-tour.service.ts'
 import { contentActivityLabels } from './admin-content.service.ts'
+import { phase04fActivityLabels } from './phase04f-audit.ts'
 
 export type ContentCounts = { total: number; draft: number; published: number; archived: number }
 const statusKeys = { DRAFT: 'draft', PUBLISHED: 'published', ARCHIVED: 'archived' } as const
-const activityLabels = {
+export const activityLabels = {
   OWNER_BOOTSTRAPPED: 'Owner account initialized',
   LOGIN_SUCCESS: 'Admin sign-in succeeded',
   LOGIN_FAILURE: 'Admin sign-in failed',
@@ -17,6 +18,7 @@ const activityLabels = {
   ACCESS_DENIED: 'Administrative access denied',
   ...tourActivityLabels,
   ...contentActivityLabels,
+  ...phase04fActivityLabels,
 } satisfies Record<ActivityAction, string>
 
 function counts(rows: { publicationStatus: PublicationStatus; _count: { _all: number } }[]): ContentCounts {
@@ -30,7 +32,7 @@ function counts(rows: { publicationStatus: PublicationStatus; _count: { _all: nu
 
 export async function getDashboard(repository: DashboardRepository, role: AuthUser['role']) {
   const canViewAuditActivity = hasPermission('viewAuditActivity', role)
-  const { tours, destinations, experiences, journalPosts, activity } = await repository.read(canViewAuditActivity)
+  const { tours, destinations, experiences, journalPosts, activity, activeMedia, archivedMedia, activeUsers, disabledUsers } = await repository.read(canViewAuditActivity)
   return {
     generatedAt: new Date().toISOString(),
     content: {
@@ -39,6 +41,8 @@ export async function getDashboard(repository: DashboardRepository, role: AuthUs
     },
     system: { database: 'connected' as const, prelaunch: env.PRELAUNCH_MODE },
     permissions: { canViewAuditActivity },
+    media: { active: activeMedia, archived: archivedMedia },
+    ...(canViewAuditActivity ? { users: { active: activeUsers, disabled: disabledUsers } } : {}),
     ...(canViewAuditActivity && activity ? {
       recentActivity: activity.flatMap(event => {
         return Object.hasOwn(activityLabels, event.action)
