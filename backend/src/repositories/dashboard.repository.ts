@@ -1,12 +1,13 @@
 import { getPrismaClient } from '../services/prisma.ts'
 import type { PrismaClient } from '../generated/prisma/client.ts'
 import { tourActivityLabels } from '../services/admin-tour.service.ts'
+import { contentActivityLabels } from '../services/admin-content.service.ts'
 
 export const activityActions = [
   'OWNER_BOOTSTRAPPED', 'LOGIN_SUCCESS', 'LOGIN_FAILURE', 'LOGOUT', 'SESSION_REVOKED', 'ACCESS_DENIED',
 ] as const
 export type ActivityAction = typeof activityActions[number]
-export const dashboardActions = [...activityActions, ...Object.keys(tourActivityLabels)]
+export const dashboardActions = [...activityActions, ...Object.keys(tourActivityLabels), ...Object.keys(contentActivityLabels)]
 
 export function createDashboardRepository(client: () => PrismaClient = getPrismaClient) {
   return {

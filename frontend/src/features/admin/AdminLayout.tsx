@@ -4,6 +4,8 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminSidebar } from './AdminSidebar'
 import { useDashboard } from './useDashboard'
+import { modules } from './content/content-fields'
+import type { ContentKind } from '../../services/admin-content-api'
 
 export type DashboardContext = ReturnType<typeof useDashboard>
 
@@ -11,7 +13,9 @@ export function AdminLayout() {
   const { state, logout } = useAuth()
   const dashboard = useDashboard()
   const { pathname } = useLocation()
-  const section = pathname.startsWith('/admin/tours') ? 'Tours' : 'Dashboard'
+  const resource = pathname.split('/')[2]
+  const section = resource === 'tours' ? 'Tours'
+    : Object.hasOwn(modules, resource) ? modules[resource as ContentKind].heading : 'Dashboard'
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)

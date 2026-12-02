@@ -10,6 +10,7 @@ import { requireAuthentication, requirePermission, requireSessionCsrf, requireTr
 import { createAuthRepository } from './repositories/auth.repository.ts'
 import { createDashboardRepository } from './repositories/dashboard.repository.ts'
 import { createAdminTourRepository } from './repositories/admin-tour.repository.ts'
+import { createContentRepository } from './repositories/admin-content.repository.ts'
 import { digestToken, idleTimeout } from './services/auth.service.ts'
 import { hashPassword } from './services/password.ts'
 
@@ -398,4 +399,119 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
       await db.destination.deleteMany({ where: { slug: destinationSlug } })
     }
   })
+  for (const [kind, publicPath, fields] of [
+    ['destinations', 'destinations', { name: 'Synthetic destination', region: 'Fixture', shortDescription: 'Fixture short', detailedDescription: 'Fixture body', travelSeason: 'Fixture', attractions: ['One'] }],
+    ['experiences', 'experiences', { title: 'Synthetic experience', category: 'Fixture', shortDescription: 'Fixture short', detailedDescription: 'Fixture body' }],
+    ['journal', 'blog', { title: 'Synthetic article', category: 'Fixture', excerpt: 'Fixture short', content: '<script>fixture</script>\n\nSecond paragraph', seoTitle: null, seoDescription: null }],
+  ] as const) {
+    it('protects and manages ' + kind + ' with private previews, lifecycle checks and atomic audit', async () => {
+      const fixtureApp = createApp(repository, origins, true, createDashboardRepository(() => db), createAdminTourRepository(() => db),
+        kind => createContentRepository(kind, () => db))
+      const path = '/api/v1/admin/' + kind
+      const slug = 'phase04e-fixture-' + randomBytes(6).toString('hex')
+      const loginRole = async (email: string) => {
+        const login = await request(fixtureApp).post(prefix + 'login').set('Origin', origin)
+          .set('X-Auth-Intent', 'login').send({ email, password }).expect(200)
+        const cookie = getCookie(login.headers).split(';')[0]
+        const csrf = (await request(fixtureApp).get(prefix + 'csrf').set('Cookie', cookie).expect(200)).body.data.token as string
+        return { cookie, get: (target: string) => request(fixtureApp).get(target).set('Cookie', cookie),
+          mutate: (method: 'post' | 'patch', target: string, data: object) => request(fixtureApp)[method](target)
+            .set('Cookie', cookie).set('Origin', origin).set('X-CSRF-Token', csrf).send(data) }
+      }
+      const owner = await loginRole(ownerEmail)
+      await db.user.update({ where: { email: editorEmail }, data: { role: 'EDITOR' } })
+      const editor = await loginRole(editorEmail)
+      const label = kind === 'destinations' ? 'name' : 'title'
+      const find = () => kind === 'destinations' ? db.destination.findUnique({ where: { slug } })
+        : kind === 'experiences' ? db.experience.findUnique({ where: { slug } }) : db.blogPost.findUnique({ where: { slug } })
+      await request(fixtureApp).get(path).expect('Cache-Control', 'private, no-store').expect(401)
+      await request(fixtureApp).get(path).set('Cookie', 'ceynature_session=' + randomBytes(32).toString('base64url')).expect(401)
+      const bad = (source: string, csrf?: string) => {
+        const req = request(fixtureApp).post(path).set('Cookie', editor.cookie).set('Origin', source)
+        return csrf ? req.set('X-CSRF-Token', csrf) : req
+      }
+      await bad(origin).send({}).expect(403)
+      await bad(origin, 'wrong').send({}).expect(403)
+      await editor.mutate('post', path, { ...fields, slug }).set('Origin', 'https://untrusted.example').expect(403)
+      await editor.mutate('post', path, { ...fields, slug, publicationStatus: 'PUBLISHED' }).expect(400)
+      await editor.mutate('post', path, { ...fields, slug: 'invalid slug' }).expect(400)
+      if (kind === 'journal') await editor.mutate('post', path, { ...fields, slug, content: 'x'.repeat(40001) }).expect(400)
+      if (kind === 'journal') await editor.mutate('post', path, { ...fields, slug, coverImage: 'javascript:fixture' }).expect(400)
+      if (kind === 'experiences') await editor.mutate('post', path, { ...fields, slug, destinationId: 'fake' }).expect(400)
+      try {
+        const created = (await editor.mutate('post', path, { ...fields, slug }).expect(201)).body.data
+        const target = path + '/' + created.id
+        const publicDetail = '/api/v1/' + publicPath + '/' + slug
+        expect(created.publicationStatus).toBe('DRAFT')
+        if (kind === 'journal') {
+          expect(created.publishedAt).toBeNull()
+          expect(created.content).toBe('content' in fields ? fields.content : '')
+        }
+        await editor.mutate('post', path, { ...fields, slug }).expect(409)
+        await editor.get(path + '?limit=101').expect(400)
+        await editor.get(path + '?sort=invalid').expect(400)
+        const list = await editor.get(path + '?limit=1&status=DRAFT&category=fixture&search=' + slug.toUpperCase()).expect(200)
+        expect(list.body.meta.total).toBe(1)
+        expect(list.body.data[0].id).toBe(created.id)
+        await request(fixtureApp).get(target + '/preview').expect(401)
+        await request(fixtureApp).get(publicDetail).expect(404)
+        const visible = await request(fixtureApp).get('/api/v1/' + publicPath + '?search=Synthetic').expect(200)
+        expect(visible.body.data.some((item: { slug: string }) => item.slug === slug)).toBe(false)
+        const preview = await editor.get(target + '/preview').expect('Cache-Control', 'private, no-store').expect('X-Robots-Tag', 'noindex, nofollow').expect(200)
+        expect(preview.body.data.slug).toBe(slug)
+        await editor.mutate('patch', target, { version: created.updatedAt, slug: 'protected' }).expect(400)
+        await owner.mutate('patch', target, { version: created.updatedAt, publicationStatus: 'PUBLISHED' }).expect(400)
+        const saved = (await editor.mutate('patch', target, { version: created.updatedAt, [label]: 'Edited fixture' }).expect(200)).body.data
+        expect(saved.slug).toBe(slug)
+        await editor.mutate('patch', target, { version: created.updatedAt, [label]: 'Stale' }).expect(409)
+        await editor.mutate('post', target + '/archive', { version: saved.updatedAt }).expect(403)
+        await db.user.update({ where: { email: editorEmail }, data: { role: 'ADMIN' } })
+        const admin = editor
+        const updated = (await admin.mutate('patch', target, { version: saved.updatedAt, [label]: 'Admin fixture' }).expect(200)).body.data
+        await admin.mutate('post', target + '/archive', { version: updated.updatedAt }).expect(403)
+        if (kind === 'destinations') {
+          const linked = await db.tour.create({ data: { slug, code: slug, title: 'Fixture tour', shortDescription: 'Fixture', detailedDescription:'Fixture',
+            durationDays: 1, durationNights: 0, category:'Fixture', travelStyle:'Fixture', galleryImages: [], highlights: [], inclusions: [], exclusions: [],
+            itineraryDays:{create:{title:'Fixture',description:'Fixture',dayNumber:1,sortOrder:1,activities:[],destinationId:created.id}} } })
+          const publicTour = await request(fixtureApp).get('/api/v1/tours/' + slug).expect(200)
+          expect(publicTour.body.data.itineraryDays[0].destination).toBeNull()
+          const viaFilter = await request(fixtureApp).get('/api/v1/tours?destination=Admin%20fixture').expect(200)
+          expect(viaFilter.body.data.some((item: { slug: string }) => item.slug === slug)).toBe(false)
+          await owner.mutate('post', target + '/archive', { version: updated.updatedAt }).expect(409)
+          expect((await find())?.updatedAt.toISOString()).toBe(updated.updatedAt)
+          expect(await db.itineraryDay.count({ where: { tourId: linked.id, destinationId: created.id } })).toBe(1)
+          await db.tour.delete({ where: { id: linked.id } })
+        }
+        const archived = (await owner.mutate('post', target + '/archive', { version: updated.updatedAt }).expect(200)).body.data
+        expect(archived.publicationStatus).toBe('ARCHIVED')
+        await admin.mutate('post', target + '/restore', { version: archived.updatedAt }).expect(403)
+        await admin.mutate('patch', target, { version: archived.updatedAt, [label]: 'Archived' }).expect(409)
+        const restored = (await owner.mutate('post', target + '/restore', { version: archived.updatedAt }).expect(200)).body.data
+        expect(restored.publicationStatus).toBe('DRAFT')
+        await request(fixtureApp).get(publicDetail).expect(404)
+        const audit = await db.auditLog.findMany({where:{entityId:created.id},select:{action:true,changeMetadata:true}})
+        expect(audit).toHaveLength(5)
+        expect(audit.every(event=>event.changeMetadata===null)).toBe(true)
+        const dashboard = (await owner.get('/api/v1/admin/dashboard').expect(200)).body.data
+        const counter = kind === 'journal' ? 'journalPosts' : kind
+        const drafts = kind === 'destinations' ? await db.destination.count({where:{publicationStatus:'DRAFT'}})
+          : kind === 'experiences' ? await db.experience.count({where:{publicationStatus:'DRAFT'}})
+          : await db.blogPost.count({where:{publicationStatus:'DRAFT'}})
+        expect(dashboard.content[counter].draft).toBe(drafts)
+        expect(dashboard.recentActivity.some((event: { label: string }) => event.label.endsWith('restored to draft'))).toBe(true)
+        expect((await admin.get('/api/v1/admin/dashboard').expect(200)).body.data).not.toHaveProperty('recentActivity')
+        const where = { tokenHash: digestToken(editor.cookie.split('=')[1]) }
+        await db.session.update({where,data:{expiresAt:new Date(0)}})
+        await editor.get(path).expect(401)
+        await db.session.update({where,data:{expiresAt:new Date(Date.now()+60_000),revokedAt:new Date()}})
+        await editor.get(path).expect(401)
+      } finally {
+        await db.tour.deleteMany({where:{slug}})
+        if (kind === 'destinations') await db.destination.deleteMany({where:{slug}})
+        if (kind === 'experiences') await db.experience.deleteMany({where:{slug}})
+        if (kind === 'journal') await db.blogPost.deleteMany({where:{slug}})
+      }
+    })
+  }
+
 })

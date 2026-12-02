@@ -4,6 +4,7 @@ import { hasPermission } from '../middleware/auth.middleware.ts'
 import type { AuthUser } from '../repositories/auth.repository.ts'
 import { type ActivityAction, type DashboardRepository } from '../repositories/dashboard.repository.ts'
 import { tourActivityLabels } from './admin-tour.service.ts'
+import { contentActivityLabels } from './admin-content.service.ts'
 
 export type ContentCounts = { total: number; draft: number; published: number; archived: number }
 const statusKeys = { DRAFT: 'draft', PUBLISHED: 'published', ARCHIVED: 'archived' } as const
@@ -15,6 +16,7 @@ const activityLabels = {
   SESSION_REVOKED: 'Session revoked',
   ACCESS_DENIED: 'Administrative access denied',
   ...tourActivityLabels,
+  ...contentActivityLabels,
 } satisfies Record<ActivityAction, string>
 
 function counts(rows: { publicationStatus: PublicationStatus; _count: { _all: number } }[]): ContentCounts {
@@ -40,7 +42,7 @@ export async function getDashboard(repository: DashboardRepository, role: AuthUs
     ...(canViewAuditActivity && activity ? {
       recentActivity: activity.flatMap(event => {
         return Object.hasOwn(activityLabels, event.action)
-          ? [{ label: activityLabels[event.action as keyof typeof activityLabels], timestamp: event.createdAt.toISOString() }] : []
+          ? [{ label: (activityLabels as Record<string, string>)[event.action], timestamp: event.createdAt.toISOString() }] : []
       }),
     } : {}),
   }

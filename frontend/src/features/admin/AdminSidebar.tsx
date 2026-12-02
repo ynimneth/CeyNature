@@ -4,15 +4,15 @@ import logo from '../../assets/brand/ceynature-white-logo-dark-background.png'
 import type { AdminRole } from '../../services/auth-api'
 
 const content = [
-  { label: 'Destinations', icon: MapPin },
-  { label: 'Experiences', icon: Compass }, { label: 'Travel Journal', icon: BookOpen },
+  { label: 'Destinations', icon: MapPin, path: 'destinations' },
+  { label: 'Experiences', icon: Compass, path: 'experiences' }, { label: 'Travel Journal', icon: BookOpen, path: 'journal' },
 ]
 const administration = [
   { label: 'User Management', icon: Users }, { label: 'Audit Logs', icon: ScrollText },
   { label: 'Settings', icon: Settings },
 ]
 
-function UpcomingLinks({ title, items }: { title: string; items: typeof content }) {
+function UpcomingLinks({ title, items }: { title: string; items: typeof administration }) {
   return <div className="mt-8">
     <h2 className="px-3 text-xs font-semibold tracking-wide text-ivory/75">{title}</h2>
     <ul className="mt-2">
@@ -38,7 +38,12 @@ export function AdminSidebar({ role, onNavigate }: { role: AdminRole; onNavigate
         'mt-2 flex min-h-11 items-center gap-3 rounded px-3 text-sm font-semibold focus-visible:outline-gold ' +
         (isActive ? 'border-l-2 border-gold bg-ivory/15 text-white' : 'text-ivory hover:bg-ivory/10')
       }><Map aria-hidden="true" size={18} /> Tours</NavLink>
-      <UpcomingLinks title="Content Management" items={content} />
+      <h2 className="mt-8 px-3 text-xs font-semibold tracking-wide text-ivory/75">Content Management</h2>
+      {content.map(({ label, path, icon: Icon }) => <NavLink key={path} to={'/admin/' + path} onClick={onNavigate}
+        className={({ isActive }) => 'mt-2 flex min-h-11 items-center gap-3 rounded px-3 text-sm font-semibold focus-visible:outline-gold ' +
+          (isActive ? 'border-l-2 border-gold bg-ivory/15 text-white' : 'text-ivory hover:bg-ivory/10')}>
+        <Icon aria-hidden="true" size={18} /> {label}
+      </NavLink>)}
       {role === 'OWNER' && <UpcomingLinks title="Administration" items={administration} />}
     </nav>
   </div>

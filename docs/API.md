@@ -35,3 +35,19 @@ Send the existing session cookie. OWNER, ADMIN and EDITOR can read the dashboard
 `data.content` includes tours, destinations, experiences and journal posts. Each group contains total, draft, published and archived counts. `data.system` reports a successful database read and the active server PRELAUNCH setting. `generatedAt` is an ISO timestamp. Only OWNER receives `recentActivity`, with up to ten allowlisted event labels and timestamps. Other roles receive `permissions.canViewAuditActivity: false` and the activity field is omitted.
 
 See [Tour management](TOUR_MANAGEMENT.md#api) for draft input fields, permissions, CSRF, optimistic concurrency and errors.
+
+## Phase 04E content management
+
+Use `/api/v1/admin/destinations`, `/api/v1/admin/experiences` or `/api/v1/admin/journal`. Responses use the standard success, pagination and error envelopes. All requests require the admin session cookie. Protected responses use private, no-store and noindex. PATCH and POST also require a trusted Origin and the session-bound X-CSRF-Token.
+
+| Method | Path relative to the resource | Contract |
+| --- | --- | --- |
+| GET | / | Optional page, limit, search, status, category and sort. Category filters region for destinations. Sort is updated or title. Page size defaults to 20 and is capped at 100. |
+| GET | /:id or /:id/preview | Saved detail by UUID. |
+| POST | / | Strict resource fields and slug. Returns 201 and a draft. |
+| PATCH | /:id | Editable draft fields and version using the last observed updatedAt timestamp. |
+| POST | /:id/archive or /:id/restore | OWNER only. Requires version. Destination archive conflicts when linked to an itinerary. |
+
+Slugs are unique within a resource and fixed after creation. Search and category are bounded at 100 characters. Invalid or unexpected fields return 400, missing sessions 401, permission and CSRF denials 403, missing records 404, and duplicate slugs, invalid transitions or stale writes 409. No endpoints publish or permanently delete content.
+
+See [Destination management](DESTINATION_MANAGEMENT.md), [Experience management](EXPERIENCE_MANAGEMENT.md) and [Travel Journal management](JOURNAL_MANAGEMENT.md) for field details.

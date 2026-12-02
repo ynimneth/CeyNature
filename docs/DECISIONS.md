@@ -89,3 +89,7 @@ The dashboard groups existing publication statuses in a repeatable-read snapshot
 ## ADR-023: Tour draft lifecycle and itinerary transactions
 
 Phase 04D reuses Tour, ItineraryDay, Destination and AuditLog without a migration. All existing draft editors can edit draft tours. Archive and restore are reserved for OWNER. Published tours are read-only. Optimistic locking uses the parent tour timestamp for both tour and itinerary writes. Two-stage day renumbering preserves identifiers and the unique tour/day constraint. The immutable creation audit event distinguishes private admin-created drafts from the legacy PRELAUNCH demo catalog. Its retention is required while the associated tour is a draft.
+
+## ADR-024: Shared private draft lifecycle for editorial content
+
+Destination, Experience and BlogPost reuse transactional creation markers and optimistic locking. Retain those creation markers while the matching records remain drafts. The public catalog includes existing demo drafts in PRELAUNCH and suppresses newer private drafts, including private destination names and slugs in tour details and tour destination filters. OWNER may archive only unreferenced destination drafts. The destination update and itinerary validation use conflicting PostgreSQL row locks to preserve existing links during concurrent changes. Existing media references remain read-only.

@@ -12,9 +12,11 @@ import { createDashboardRepository } from './repositories/dashboard.repository.t
 import { createDashboardRouter } from './routes/dashboard.routes.ts'
 import { createAdminTourRouter } from './routes/admin-tour.routes.ts'
 import { createAdminTourRepository } from './repositories/admin-tour.repository.ts'
+import { createAdminContentRouter } from './routes/admin-content.routes.ts'
+import { createContentRepository } from './repositories/admin-content.repository.ts'
 
 export function createApp(authRepository = createAuthRepository(), origins = trustedOrigins, allowLocalHttp = localHttp,
-  dashboardRepository = createDashboardRepository(), tourRepository = createAdminTourRepository()) {
+  dashboardRepository = createDashboardRepository(), tourRepository = createAdminTourRepository(), contentRepository = createContentRepository) {
   const app = express()
   const auth = createAuthController(authRepository, allowLocalHttp)
   app.disable('x-powered-by')
@@ -31,6 +33,7 @@ export function createApp(authRepository = createAuthRepository(), origins = tru
   }, express.json({ limit: '4kb' }), createAuthRouter(authRepository, origins, auth))
   app.use('/api/v1/admin', createDashboardRouter(auth.authenticate, authRepository, dashboardRepository))
   app.use('/api/v1/admin/tours', createAdminTourRouter(auth.authenticate, authRepository, tourRepository, origins))
+  app.use('/api/v1/admin', createAdminContentRouter(auth.authenticate, authRepository, origins, contentRepository))
   app.use(express.json({ limit: '100kb' }))
   app.use('/api/v1/health', healthRouter)
   app.use('/api/v1', publicContentRouter)

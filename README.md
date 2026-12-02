@@ -37,6 +37,8 @@ After signing in, the [admin dashboard](http://localhost:5173/admin) shows curre
 
 Open [Tour management](http://localhost:5173/admin/tours) for drafts, itineraries and protected previews. See the [workflow and API guide](docs/TOUR_MANAGEMENT.md).
 
+Use [Destinations](http://localhost:5173/admin/destinations), [Experiences](http://localhost:5173/admin/experiences) and [Travel Journal](http://localhost:5173/admin/journal) for private drafts and saved previews. See the [admin guide](docs/ADMIN_GUIDE.md) and [content API](docs/API.md#phase-04e-content-management).
+
 ## Validation
 
 ```powershell

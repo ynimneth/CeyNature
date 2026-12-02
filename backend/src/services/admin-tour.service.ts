@@ -84,9 +84,10 @@ export function createAdminTourService(repository: AdminTourRepository) {
         throw new TourError(400, 'ITINERARY_IDS', 'Each existing day must appear exactly once as retained or explicitly removed.')
       }
       const destinationIds = Array.from(new Set(input.days.flatMap(day => day.destinationId ? [day.destinationId] : [])))
-      const destinations = await tx.destination.findMany({
-        where: { id: { in: destinationIds } }, select: { id: true, publicationStatus: true },
-      })
+      const destinations = destinationIds.length ? await tx.$queryRaw<{ id: string; publicationStatus: string }[]>`
+        SELECT id, "publicationStatus" FROM "Destination" WHERE id IN (${Prisma.join(destinationIds)})
+        ORDER BY id FOR SHARE
+      ` : []
       const status = new Map(destinations.map(destination => [destination.id, destination.publicationStatus]))
       for (const day of input.days) {
         if (day.destinationId && (!status.has(day.destinationId) ||

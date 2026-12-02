@@ -4,7 +4,7 @@ import { createAdminTourService, TourError } from '../services/admin-tour.servic
 import { createTourInput, destinationsInput, editTourInput, itineraryInput, listInput, tourParams, version } from '../validators/admin-tour.validators.ts'
 import { sendError, sendPaginated, sendSuccess } from '../utils/api-response.ts'
 
-function handle(action: (request: Request, response: Response) => Promise<unknown>): RequestHandler {
+export function handle(action: (request: Request, response: Response) => Promise<unknown>): RequestHandler {
   return async (request, response) => {
     try {
       await action(request, response)
