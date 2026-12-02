@@ -109,7 +109,7 @@ export function DashboardPage() {
     {data && <section aria-label="Content statistics" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {collections.map(({ key, label, icon: Icon }) => <article className={surface + ' min-w-0 p-3 sm:p-4'} key={key}>
         <Icon aria-hidden="true" size={19} className="mb-2" />
-        <h2 className="text-sm font-semibold">{label}</h2>
+        <h2 className="text-sm font-semibold">{key === 'tours' ? <Link className="underline underline-offset-2" to="/admin/tours">{label}</Link> : label}</h2>
         <p className="mt-1 text-2xl font-semibold tabular-nums">{number.format(data.content[key].total)} <span className="text-xs font-normal text-forest/75">total</span></p>
         <p className="mt-1 text-xs text-forest/80">{number.format(data.content[key].published)} published</p>
       </article>)}

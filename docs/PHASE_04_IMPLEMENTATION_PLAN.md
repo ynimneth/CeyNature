@@ -2,7 +2,7 @@
 
 Each sub-phase ends with owner review. Keep PRELAUNCH enabled and use synthetic fixtures for workflow tests.
 
-Phase 04C is complete and verified locally. See the [final verification report](PHASE_04C_FINAL_REPORT.md). Phase 04D requires explicit owner approval.
+Phase 04D is implemented and functionally verified locally. Development full-row preservation awaits owner review. See the [final verification report](PHASE_04D_FINAL_REPORT.md). Phase 04E requires explicit owner approval.
 
 | Phase | Deliverable | Acceptance criteria |
 | --- | --- | --- |

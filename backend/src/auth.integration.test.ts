@@ -9,6 +9,7 @@ import { createAuthController } from './controllers/auth.controller.ts'
 import { requireAuthentication, requirePermission, requireSessionCsrf, requireTrustedOrigin } from './middleware/auth.middleware.ts'
 import { createAuthRepository } from './repositories/auth.repository.ts'
 import { createDashboardRepository } from './repositories/dashboard.repository.ts'
+import { createAdminTourRepository } from './repositories/admin-tour.repository.ts'
 import { digestToken, idleTimeout } from './services/auth.service.ts'
 import { hashPassword } from './services/password.ts'
 
@@ -271,6 +272,130 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
       }
     } finally {
       await db.blogPost.deleteMany({ where: { slug: { in: posts.map(post => post.slug) } } })
+    }
+  })
+
+  it('enforces tour access, CSRF and session state on the administrative endpoints', async () => {
+    const tours = createApp(repository, origins, true, createDashboardRepository(() => db), createAdminTourRepository(() => db))
+    const path = '/api/v1/admin/tours'
+    await request(tours).get(path).expect('Cache-Control', 'private, no-store').expect(401)
+    await request(tours).post(path).expect(401)
+    await request(tours).get(path).set('Cookie', 'ceynature_session=' + randomBytes(32).toString('base64url')).expect(401)
+    const login = await request(tours).post(prefix + 'login').set('Origin', origin)
+      .set('X-Auth-Intent', 'login').send({ email: ownerEmail, password }).expect(200)
+    const cookie = getCookie(login.headers).split(';')[0]
+    await request(tours).post(path).set('Cookie', cookie).set('Origin', origin).send({}).expect(403)
+    await request(tours).post(path).set('Cookie', cookie).set('Origin', origin).set('X-CSRF-Token', 'invalid').send({}).expect(403)
+    const where = { tokenHash: digestToken(cookie.split('=')[1]) }
+    const session = await db.session.findUniqueOrThrow({ where })
+    await db.session.update({ where, data: { expiresAt: new Date(0) } })
+    await request(tours).get(path).set('Cookie', cookie).expect(401)
+    await db.session.update({ where, data: { expiresAt: session.expiresAt, revokedAt: new Date() } })
+    await request(tours).get(path).set('Cookie', cookie).expect(401)
+    await request(tours).post(prefix + 'login').set('Origin', origin)
+      .set('X-Auth-Intent', 'login').send({ email: disabledEmail, password }).expect(401)
+  })
+
+  it('manages drafts and their itineraries atomically while preserving identities and role boundaries', async () => {
+    const tours = createApp(repository, origins, true, createDashboardRepository(() => db), createAdminTourRepository(() => db))
+    const path = '/api/v1/admin/tours'
+    const suffix = randomBytes(6).toString('hex')
+    const slug = 'synthetic-tour-' + suffix
+    const otherSlug = slug + '-other'
+    const destinationSlug = slug + '-destination'
+    const fields = { title: 'Synthetic itinerary', category: 'Test fixture', travelStyle: 'Local',
+      shortDescription: 'Synthetic fixture', detailedDescription: 'Isolated test fixture',
+      durationDays: 3, durationNights: 2, highlights: ['Sample highlight'], inclusions: [], exclusions: [] }
+    const signedIn = async (email: string) => {
+      const login = await request(tours).post(prefix + 'login').set('Origin', origin)
+        .set('X-Auth-Intent', 'login').send({ email, password }).expect(200)
+      const cookie = getCookie(login.headers).split(';')[0]
+      const csrf = (await request(tours).get(prefix + 'csrf').set('Cookie', cookie).expect(200)).body.data.token as string
+      return {
+        get: (target: string) => request(tours).get(target).set('Cookie', cookie),
+        write: (method: 'post' | 'patch' | 'put', target: string, body: object) => request(tours)[method](target)
+          .set('Cookie', cookie).set('Origin', origin).set('X-CSRF-Token', csrf).send(body),
+      }
+    }
+    const owner = await signedIn(ownerEmail)
+    await db.user.update({ where: { email: editorEmail }, data: { role: 'EDITOR' } })
+    const editor = await signedIn(editorEmail)
+    const before = (await owner.get('/api/v1/admin/dashboard').expect(200)).body.data.content.tours
+    try {
+      await editor.write('post', path, { ...fields, slug, code: suffix, publicationStatus: 'PUBLISHED' }).expect(400)
+      await editor.write('post', path, { ...fields, slug, code: suffix, durationNights: 0 }).expect(400)
+      const first = (await editor.write('post', path, { ...fields, slug, code: suffix }).expect(201)).body.data
+      const target = path + '/' + first.id
+      expect(first.publicationStatus).toBe('DRAFT')
+      await editor.write('post', path, { ...fields, slug, code: suffix + '-D' }).expect(409)
+      await editor.get(path + '?sort=secret').expect(400)
+      await editor.get(path + '?limit=101').expect(400)
+      const results = await editor.get(path + '?limit=1&status=DRAFT&search=' + suffix.toUpperCase()).expect(200)
+      expect(results.body.meta.total).toBe(1)
+      expect(results.body.data[0].id).toBe(first.id)
+      await request(tours).get(target + '/preview').expect(401)
+      const preview = await editor.get(target + '/preview').expect('Cache-Control', 'private, no-store').expect(200)
+      expect(preview.body.data).not.toHaveProperty('passwordHash')
+      expect(preview.body.data).not.toHaveProperty('auditLogs')
+      await editor.write('patch', target, { ...fields, version: first.updatedAt, slug: 'changed' }).expect(400)
+      const edited = (await editor.write('patch', target, { ...fields, title: 'Updated synthetic tour', version: first.updatedAt }).expect(200)).body.data
+      expect(edited.slug).toBe(slug)
+      expect(edited.code).toBe(suffix.toUpperCase())
+      await editor.write('patch', target, { ...fields, version: first.updatedAt }).expect(409)
+      const destination = await db.destination.create({ data: {
+        slug: destinationSlug, name: 'Synthetic destination ' + suffix, region: 'Test', shortDescription: 'Fixture',
+        detailedDescription: 'Fixture', attractions: [], travelSeason: 'Fixture', imageReferences: [],
+      } })
+      expect((await editor.get(path + '/destination-options?search=' + suffix).expect(200)).body.data).toContainEqual({ id: destination.id, name: destination.name })
+      const day = { title: 'First day', description: 'Synthetic plan', destinationId: destination.id, activities: ['A'], illustrativeAccommodation: null }
+      const added = (await editor.write('put', target + '/itinerary', { version: edited.updatedAt, days: [day, { ...day, title: 'Second day' }], removedIds: [] }).expect(200)).body.data
+      const [one, two] = added.itineraryDays
+      const item = (id: string, title: string) => ({ ...day, id, title })
+      const foreign = await db.tour.create({ data: { ...fields, slug: otherSlug, code: suffix + '-OTHER', galleryImages: [], featured: false,
+        itineraryDays: { create: { ...day, dayNumber: 1, sortOrder: 1 } } }, include: { itineraryDays: true } })
+      const save = (days: object[], removedIds: string[] = []) => editor.write('put', target + '/itinerary', { version: added.updatedAt, days, removedIds })
+      const auditBefore = await db.auditLog.count({ where: { entityId: first.id } })
+      await save([item(one.id, 'Duplicate'), item(one.id, 'Duplicate')]).expect(400)
+      await save([item(one.id, 'Missing')]).expect(400)
+      await save([item(one.id, 'First'), item(foreign.itineraryDays[0].id, 'Foreign')]).expect(400)
+      await save([{ ...item(one.id, 'Invalid'), dayNumber: 0 }, item(two.id, 'Second')]).expect(400)
+      await save([{ ...item(one.id, 'Invalid'), destinationId: randomBytes(16).toString('hex') }, item(two.id, 'Second')]).expect(400)
+      expect(await db.auditLog.count({ where: { entityId: first.id } })).toBe(auditBefore)
+      expect((await editor.get(target).expect(200)).body.data.updatedAt).toBe(added.updatedAt)
+      await db.destination.update({ where: { id: destination.id }, data: { publicationStatus: 'ARCHIVED' } })
+      await save([item(one.id, 'First'), item(two.id, 'Second'), day]).expect(400)
+      const candidates = await Promise.all([save([item(two.id, 'Moved second'), item(one.id, 'First day')]), save([item(two.id, 'Moved second'), item(one.id, 'First day')])])
+      expect(candidates.map(result => result.status).sort()).toEqual([200, 409])
+      const moved = candidates.find(result => result.status === 200)!.body.data
+      expect(moved.itineraryDays.map((row: { id: string; dayNumber: number }) => [row.id, row.dayNumber])).toEqual([[two.id, 1], [one.id, 2]])
+      const removed = (await editor.write('put', target + '/itinerary', { version: moved.updatedAt,
+        days: [item(one.id, 'First day')], removedIds: [two.id] }).expect(200)).body.data
+      expect(removed.itineraryDays[0].id).toBe(one.id)
+      expect(removed.itineraryDays[0].destinationId).toBe(destination.id)
+      expect(await db.itineraryDay.count({ where: { tourId: foreign.id } })).toBe(1)
+      await editor.write('post', target + '/archive', { version: removed.updatedAt }).expect(403)
+      await db.user.update({ where: { email: editorEmail }, data: { role: 'ADMIN' } })
+      await editor.write('post', target + '/archive', { version: removed.updatedAt }).expect(403)
+      const archived = (await owner.write('post', target + '/archive', { version: removed.updatedAt }).expect(200)).body.data
+      expect(archived.publicationStatus).toBe('ARCHIVED')
+      expect(archived.itineraryDays[0].id).toBe(one.id)
+      await editor.write('post', target + '/restore', { version: archived.updatedAt }).expect(403)
+      await editor.write('patch', target, { ...fields, version: archived.updatedAt }).expect(409)
+      await owner.write('post', target + '/archive', { version: archived.updatedAt }).expect(409)
+      await request(tours).get('/api/v1/tours/' + slug).expect(404)
+      const restored = (await owner.write('post', target + '/restore', { version: archived.updatedAt }).expect(200)).body.data
+      expect(restored.publicationStatus).toBe('DRAFT')
+      await request(tours).get('/api/v1/tours/' + slug).expect(404)
+      const publicList = await request(tours).get('/api/v1/tours?search=' + encodeURIComponent('Updated synthetic tour')).expect(200)
+      expect(publicList.body.data.some((record: { id: string }) => record.id === first.id)).toBe(false)
+      const dashboard = (await owner.get('/api/v1/admin/dashboard').expect(200)).body.data
+      expect(dashboard.content.tours.total).toBe(before.total + 2)
+      expect(dashboard.content.tours.draft).toBe(before.draft + 2)
+      expect(dashboard.recentActivity.some((event: { label: string }) => event.label === 'Tour restored to draft')).toBe(true)
+      expect((await editor.get('/api/v1/admin/dashboard').expect(200)).body.data).not.toHaveProperty('recentActivity')
+    } finally {
+      await db.tour.deleteMany({ where: { slug: { in: [slug, otherSlug] } } })
+      await db.destination.deleteMany({ where: { slug: destinationSlug } })
     }
   })
 })

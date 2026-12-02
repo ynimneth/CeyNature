@@ -48,11 +48,14 @@ The current limiter counts up to five attempts per normalized account and 20 per
 | --- | --- | --- | --- |
 | Open the protected admin dashboard | Yes | Yes | Yes |
 | Read recent dashboard audit activity | Yes | — | — |
+| View tours and saved previews | Yes | Yes | Yes |
+| Create and edit tour drafts and draft itineraries | Yes | Yes | Yes |
+| Archive a tour draft or restore it to draft | Yes | — | — |
 | Edit drafts | Yes | Yes | Yes |
 | Publish content | Yes | Yes | — |
 | Manage users, roles and sensitive business settings | Yes | — | — |
 
-Dashboard access and its activity permission are active. Content and account entries define backend permission checks for future handlers. Audit logging covers owner bootstrap, login success and failure, logout, session revocation, and role-based denial. Events use allowlisted action names, internal IDs where applicable, and no request data. Login failures carry no actor identifier.
+Dashboard access, its activity permission and tour draft management are active. Publishing and account management remain future workflows. Audit logging covers owner bootstrap, login success and failure, logout, session revocation, role-based denial and tour mutations. Events use allowlisted action names, internal IDs where applicable, and no request data. Login failures carry no actor identifier.
 
 ## Verification and limits
 

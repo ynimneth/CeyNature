@@ -22,6 +22,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const getCurrentUser = (signal?: AbortSignal) => request<AdminUser>('me', { signal })
+export const getCsrfToken = () => request<{ token: string }>('csrf')
 export const signIn = (email: string, password: string) => request<AdminUser>('login', {
   method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Intent': 'login' },
   body: JSON.stringify({ email, password }),
@@ -30,7 +31,7 @@ export const signIn = (email: string, password: string) => request<AdminUser>('l
 export async function signOut() {
   const headers: Record<string, string> = {}
   try {
-    const { token } = await request<{ token: string }>('csrf')
+    const { token } = await getCsrfToken()
     headers['X-CSRF-Token'] = token
   } catch (error) {
     if (!(error instanceof AuthApiError) || error.status !== 401) throw error

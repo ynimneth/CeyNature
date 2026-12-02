@@ -242,3 +242,11 @@ Status: complete and verified locally. Phase 04D requires explicit owner approva
 - Edge checks with synthetic credentials covered 320, 360, 390, 768, 1024 and 1440 px widths, drawer keyboard and focus behavior, skip link, login, noindex, logout, revoked-session redirection and recovery from network errors, 403 and invalid responses. This was a targeted browser check.
 - Development API health, readiness, all four public lists and sample details returned HTTP 200. PRELAUNCH was active, representative commercial POST routes returned 404, and the existing active OWNER was verified without account changes.
 - Final verification repeated the isolated suite with 20 passed, 0 failed and 0 skipped. It also verified loading, empty states, expired-session redirection and database preservation. See the [final report](PHASE_04C_FINAL_REPORT.md) and [admin guide](ADMIN_GUIDE.md).
+
+## Phase 04D — Tour and itinerary management
+
+Status: implemented and functionally verified locally. Development full-row preservation awaits owner review. Phase 04E requires explicit owner approval.
+
+- Added protected tour management, draft editing and preview, owner-only archive and restore, transactional itinerary ordering and destination selection. New drafts remain private, and the existing public PRELAUNCH demo catalog is available.
+- The 20-test isolated baseline passed. Final verification passed 24 tests across seven files, including 13 PostgreSQL integration tests, and the full command and browser checks in the [final report](PHASE_04D_FINAL_REPORT.md).
+- No Prisma migration was needed. Development counts and active OWNER were confirmed. The full-row digest differed across the phase, so full-row equivalence is unverified. Fixture writes ran only in the isolated database.

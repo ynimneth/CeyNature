@@ -28,24 +28,57 @@ const blogSelect = {
   seoTitle: true, seoDescription: true, publishedAt: true, publicationStatus: true,
 } satisfies Prisma.BlogPostSelect
 
+// Preserve the legacy local draft catalog while keeping drafts created in the admin module private.
+const localTourVisibility = Prisma.sql`(
+  t."publicationStatus" = 'PUBLISHED'
+  OR (t."publicationStatus" = 'DRAFT' AND NOT EXISTS (
+    SELECT 1 FROM "AuditLog" a WHERE a."entityType" = 'Tour'
+      AND a."entityId" = t.id AND a.action = 'TOUR_CREATED'
+  ))
+)`
+
+const tourVisibility = () => process.env.PRELAUNCH_MODE === 'false'
+  ? Prisma.sql`t."publicationStatus" = 'PUBLISHED'`
+  : localTourVisibility
+
 export async function listTours(query: PublicListQuery) {
-  const where: Prisma.TourWhereInput = { publicationStatus: publicStatus() }
-  if (query.category) where.category = { equals: query.category, mode: 'insensitive' }
-  if (query.featured !== undefined) where.featured = query.featured
-  if (query.duration === 'short') where.durationDays = { lte: 7 }
-  if (query.duration === 'medium') where.durationDays = { gt: 7, lte: 10 }
-  if (query.duration === 'long') where.durationDays = { gt: 10 }
-  if (query.destination) where.itineraryDays = { some: { destination: { name: { contains: query.destination, mode: 'insensitive' } } } }
-  if (query.search) where.OR = [{ title: { contains: query.search, mode: 'insensitive' } }, { shortDescription: { contains: query.search, mode: 'insensitive' } }, { category: { contains: query.search, mode: 'insensitive' } }]
-  const prisma = getPrismaClient()
-  const [data, total] = await Promise.all([
-    prisma.tour.findMany({ where, select: tourSelect, orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
-    prisma.tour.count({ where }),
-  ])
-  return { data, total }
+  const clauses = [tourVisibility()]
+  if (query.category) clauses.push(Prisma.sql`lower(t.category) = lower(${query.category})`)
+  if (query.featured !== undefined) clauses.push(Prisma.sql`t.featured = ${query.featured}`)
+  if (query.duration === 'short') clauses.push(Prisma.sql`t."durationDays" <= 7`)
+  if (query.duration === 'medium') clauses.push(Prisma.sql`t."durationDays" BETWEEN 8 AND 10`)
+  if (query.duration === 'long') clauses.push(Prisma.sql`t."durationDays" > 10`)
+  if (query.destination) clauses.push(Prisma.sql`EXISTS (
+    SELECT 1 FROM "ItineraryDay" i JOIN "Destination" d ON d.id = i."destinationId"
+    WHERE i."tourId" = t.id AND d.name ILIKE ${'%' + query.destination + '%'}
+  )`)
+  if (query.search) {
+    const term = '%' + query.search + '%'
+    clauses.push(Prisma.sql`(t.title ILIKE ${term} OR t."shortDescription" ILIKE ${term} OR t.category ILIKE ${term})`)
+  }
+  const where = Prisma.join(clauses, ' AND ')
+  return getPrismaClient().$transaction(async tx => {
+    const [{ total }] = await tx.$queryRaw<[{ total: bigint }]>`SELECT count(*) AS total FROM "Tour" t WHERE ${where}`
+    const ids = await tx.$queryRaw<{ id: string }[]>`
+      SELECT t.id FROM "Tour" t WHERE ${where}
+      ORDER BY t.featured DESC, t."createdAt" DESC, t.id ASC
+      OFFSET ${(query.page - 1) * query.limit} LIMIT ${query.limit}
+    `
+    const data = await tx.tour.findMany({ where: { id: { in: ids.map(row => row.id) } },
+      select: tourSelect, orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }] })
+    return { data, total: Number(total) }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
-export function findTour(slug: string) { return getPrismaClient().tour.findFirst({ where: { slug, publicationStatus: publicStatus() }, select: tourSelect }) }
+export async function findTour(slug: string) {
+  const db = getPrismaClient()
+  return db.$transaction(async tx => {
+    const [record] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT t.id FROM "Tour" t WHERE t.slug = ${slug} AND ${tourVisibility()}
+    `
+    return record ? tx.tour.findUnique({ where: { id: record.id }, select: tourSelect }) : null
+  }, { isolationLevel: 'RepeatableRead' })
+}
 
 export async function listDestinations(query: PublicListQuery) {
   const where: Prisma.DestinationWhereInput = { publicationStatus: publicStatus() }

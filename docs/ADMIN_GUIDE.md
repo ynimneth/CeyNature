@@ -27,6 +27,8 @@ Open [Admin login](http://localhost:5173/admin/login) and sign in with your exis
 
 ## Owner review
 
+The Tours workspace supports draft creation, editing, itinerary management and protected previews. OWNER can also archive or restore a draft. See [Tour management](TOUR_MANAGEMENT.md) for workflows and safe testing instructions.
+
 Sign in with your existing account, confirm the counts and PRELAUNCH badge, and check that the recent activity timestamps and labels look correct. Refresh the dashboard, open and close the drawer at a narrow width, then sign out. Direct navigation back to [the dashboard](http://localhost:5173/admin) should return to sign-in.
 
 For automated verification, use the PowerShell commands in the [Phase 04B final report](PHASE_04B_FINAL_REPORT.md) with the isolated test database. The dashboard API contract and final verification results are documented separately. [API contract](API.md#admin-dashboard) · [Phase 04C final report](PHASE_04C_FINAL_REPORT.md)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, LogOut, Menu, X } from 'lucide-react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AdminSidebar } from './AdminSidebar'
 import { useDashboard } from './useDashboard'
@@ -10,6 +10,8 @@ export type DashboardContext = ReturnType<typeof useDashboard>
 export function AdminLayout() {
   const { state, logout } = useAuth()
   const dashboard = useDashboard()
+  const { pathname } = useLocation()
+  const section = pathname.startsWith('/admin/tours') ? 'Tours' : 'Dashboard'
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -45,8 +47,8 @@ export function AdminLayout() {
   }
 
   return <div className="min-h-screen bg-ivory text-forest lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-    <title>Dashboard | Ceynature Tours Admin</title>
-    <a className="skip-link" href="#admin-main">Skip to dashboard content</a>
+    <title>{section + ' | Ceynature Tours Admin'}</title>
+    <a className="skip-link" href="#admin-main">Skip to admin content</a>
     <aside className="hidden bg-forest text-ivory lg:block">
       <div className="sticky top-0 max-h-screen overflow-y-auto"><AdminSidebar role={user.role} /></div>
     </aside>
@@ -70,7 +72,7 @@ export function AdminLayout() {
             className="grid size-11 shrink-0 place-items-center rounded hover:bg-forest/5 lg:hidden">
             <Menu aria-hidden="true" size={21} />
           </button>
-          <span className="mr-auto text-sm font-semibold">Dashboard</span>
+          <span className="mr-auto text-sm font-semibold">{section}</span>
           <span className="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950">
             {prelaunch === true ? 'PRELAUNCH' : prelaunch === false ? 'Prelaunch inactive' : 'Mode unverified'}
           </span>

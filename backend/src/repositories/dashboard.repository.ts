@@ -1,10 +1,12 @@
 import { getPrismaClient } from '../services/prisma.ts'
 import type { PrismaClient } from '../generated/prisma/client.ts'
+import { tourActivityLabels } from '../services/admin-tour.service.ts'
 
 export const activityActions = [
   'OWNER_BOOTSTRAPPED', 'LOGIN_SUCCESS', 'LOGIN_FAILURE', 'LOGOUT', 'SESSION_REVOKED', 'ACCESS_DENIED',
 ] as const
 export type ActivityAction = typeof activityActions[number]
+export const dashboardActions = [...activityActions, ...Object.keys(tourActivityLabels)]
 
 export function createDashboardRepository(client: () => PrismaClient = getPrismaClient) {
   return {
@@ -16,7 +18,7 @@ export function createDashboardRepository(client: () => PrismaClient = getPrisma
           db.experience.groupBy({ by: ['publicationStatus'], _count: { _all: true } }),
           db.blogPost.groupBy({ by: ['publicationStatus'], _count: { _all: true } }),
           includeActivity ? db.auditLog.findMany({
-            where: { action: { in: [...activityActions] } },
+            where: { action: { in: dashboardActions } },
             select: { action: true, createdAt: true },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             take: 10,

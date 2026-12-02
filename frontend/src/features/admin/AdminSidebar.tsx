@@ -4,7 +4,7 @@ import logo from '../../assets/brand/ceynature-white-logo-dark-background.png'
 import type { AdminRole } from '../../services/auth-api'
 
 const content = [
-  { label: 'Tours', icon: Map }, { label: 'Destinations', icon: MapPin },
+  { label: 'Destinations', icon: MapPin },
   { label: 'Experiences', icon: Compass }, { label: 'Travel Journal', icon: BookOpen },
 ]
 const administration = [
@@ -34,6 +34,10 @@ export function AdminSidebar({ role, onNavigate }: { role: AdminRole; onNavigate
         'mt-2 flex min-h-11 items-center gap-3 rounded px-3 text-sm font-semibold focus-visible:outline-gold ' +
         (isActive ? 'border-l-2 border-gold bg-ivory/15 text-white' : 'text-ivory hover:bg-ivory/10')
       }><LayoutDashboard aria-hidden="true" size={18} /> Dashboard</NavLink>
+      <NavLink to="/admin/tours" onClick={onNavigate} className={({ isActive }) =>
+        'mt-2 flex min-h-11 items-center gap-3 rounded px-3 text-sm font-semibold focus-visible:outline-gold ' +
+        (isActive ? 'border-l-2 border-gold bg-ivory/15 text-white' : 'text-ivory hover:bg-ivory/10')
+      }><Map aria-hidden="true" size={18} /> Tours</NavLink>
       <UpcomingLinks title="Content Management" items={content} />
       {role === 'OWNER' && <UpcomingLinks title="Administration" items={administration} />}
     </nav>
