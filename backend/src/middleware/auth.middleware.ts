@@ -15,7 +15,13 @@ export const permissions = {
   publishContent: ['OWNER', 'ADMIN'],
   manageUsers: ['OWNER'],
   manageBusinessSettings: ['OWNER'],
+  viewAuditActivity: ['OWNER'],
 } satisfies Record<string, AuthUser['role'][]>
+
+export function hasPermission(permission: keyof typeof permissions, role: AuthUser['role']) {
+  const allowed: readonly AuthUser['role'][] = permissions[permission] ?? []
+  return allowed.includes(role)
+}
 
 export function requireAuthentication(authenticate: (request: Request) => Promise<AuthSession | null>): RequestHandler {
   return async (request, response, next) => {
@@ -35,8 +41,7 @@ export function requirePermission(permission: keyof typeof permissions, reposito
       sendError(response, 401, 'UNAUTHENTICATED', 'Sign in to continue.')
       return
     }
-    const allowed: readonly AuthUser['role'][] = permissions[permission] ?? []
-    if (!allowed.includes(request.auth.user.role)) {
+    if (!hasPermission(permission, request.auth.user.role)) {
       await repository.audit('ACCESS_DENIED', request.auth.user.id).catch(() => console.error('Authorization audit write failed'))
       sendError(response, 403, 'FORBIDDEN', 'You do not have permission to perform this action.')
       return

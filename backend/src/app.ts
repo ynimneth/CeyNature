@@ -7,9 +7,14 @@ import { publicContentRouter } from './routes/public-content.routes.ts'
 import { apiErrorHandler, notFoundHandler } from './middleware/api-error.middleware.ts'
 import { createAuthRepository } from './repositories/auth.repository.ts'
 import { createAuthRouter } from './routes/auth.routes.ts'
+import { createAuthController } from './controllers/auth.controller.ts'
+import { createDashboardRepository } from './repositories/dashboard.repository.ts'
+import { createDashboardRouter } from './routes/dashboard.routes.ts'
 
-export function createApp(authRepository = createAuthRepository(), origins = trustedOrigins, allowLocalHttp = localHttp) {
+export function createApp(authRepository = createAuthRepository(), origins = trustedOrigins, allowLocalHttp = localHttp,
+  dashboardRepository = createDashboardRepository()) {
   const app = express()
+  const auth = createAuthController(authRepository, allowLocalHttp)
   app.disable('x-powered-by')
   app.use(helmet())
   app.use(cors({
@@ -21,7 +26,8 @@ export function createApp(authRepository = createAuthRepository(), origins = tru
   app.use('/api/v1/auth', (_request, response, next) => {
     response.set('Cache-Control', 'no-store')
     next()
-  }, express.json({ limit: '4kb' }), createAuthRouter(authRepository, origins, allowLocalHttp))
+  }, express.json({ limit: '4kb' }), createAuthRouter(authRepository, origins, auth))
+  app.use('/api/v1/admin', createDashboardRouter(auth.authenticate, authRepository, dashboardRepository))
   app.use(express.json({ limit: '100kb' }))
   app.use('/api/v1/health', healthRouter)
   app.use('/api/v1', publicContentRouter)

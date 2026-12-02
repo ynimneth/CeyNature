@@ -46,12 +46,13 @@ The current limiter counts up to five attempts per normalized account and 20 per
 
 | Permission | OWNER | ADMIN | EDITOR |
 | --- | --- | --- | --- |
-| Open the protected admin landing | Yes | Yes | Yes |
+| Open the protected admin dashboard | Yes | Yes | Yes |
+| Read recent dashboard audit activity | Yes | — | — |
 | Edit drafts | Yes | Yes | Yes |
 | Publish content | Yes | Yes | — |
 | Manage users, roles and sensitive business settings | Yes | — | — |
 
-The landing permission is active in Phase 04B. The remaining entries define backend permission checks for future handlers. Audit logging covers owner bootstrap, login success and failure, logout, session revocation, and role-based denial. Events use allowlisted action names, internal IDs where applicable, and no request data. Login failures carry no actor identifier.
+Dashboard access and its activity permission are active. Content and account entries define backend permission checks for future handlers. Audit logging covers owner bootstrap, login success and failure, logout, session revocation, and role-based denial. Events use allowlisted action names, internal IDs where applicable, and no request data. Login failures carry no actor identifier.
 
 ## Verification and limits
 

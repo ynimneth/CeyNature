@@ -85,28 +85,3 @@ export function ProtectedAdminRoute({ roles }: { roles: readonly AdminRole[] }) 
   if (access === 'forbidden') return <AdminPanel><p role="alert">You do not have permission to view this page.</p></AdminPanel>
   return <SessionStatus failed={access === 'error'} />
 }
-
-export function AdminLandingPage() {
-  const { state, logout } = useAuth()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  if (state.status !== 'authenticated') return null
-  async function leave() {
-    setBusy(true)
-    setError('')
-    try {
-      await logout()
-    } catch {
-      setError('Could not sign out. Check your connection and try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return <AdminPanel>
-    <p>Signed in as <strong>{state.user.name}</strong>.</p>
-    <p className="mt-2">Role: {state.user.role}</p>
-    <p className="my-6">The full dashboard is planned for Phase 04C.</p>
-    {error && <p role="alert" className="mb-4 text-red-800">{error}</p>}
-    <button className={button} type="button" disabled={busy} onClick={leave}>{busy ? 'Signing out…' : 'Sign out'}</button>
-  </AdminPanel>
-}

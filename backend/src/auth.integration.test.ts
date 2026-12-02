@@ -8,6 +8,7 @@ import { createApp } from './app.ts'
 import { createAuthController } from './controllers/auth.controller.ts'
 import { requireAuthentication, requirePermission, requireSessionCsrf, requireTrustedOrigin } from './middleware/auth.middleware.ts'
 import { createAuthRepository } from './repositories/auth.repository.ts'
+import { createDashboardRepository } from './repositories/dashboard.repository.ts'
 import { digestToken, idleTimeout } from './services/auth.service.ts'
 import { hashPassword } from './services/password.ts'
 
@@ -195,5 +196,81 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
     for (let index = 0; index < 5; index++) await login('rate@example.test').expect(401)
     const result = await login(' RATE@EXAMPLE.TEST ').expect(429)
     expect(Number(result.headers['retry-after'])).toBeGreaterThan(0)
+  })
+
+  it('protects the dashboard from anonymous, invalid, expired, disabled and revoked sessions', async () => {
+    const dashboard = createApp(repository, origins, true, createDashboardRepository(() => db))
+    const path = '/api/v1/admin/dashboard'
+    await request(dashboard).get(path).expect('Cache-Control', 'private, no-store').expect(401)
+    const invalid = randomBytes(32).toString('base64url')
+    await request(dashboard).get(path).set('Cookie', 'ceynature_session=' + invalid).expect(401)
+    const loggedIn = await request(dashboard).post(prefix + 'login')
+      .set('Origin', origin).set('X-Auth-Intent', 'login').send({ email: ownerEmail, password }).expect(200)
+    const cookie = getCookie(loggedIn.headers).split(';')[0]
+    const where = { tokenHash: digestToken(cookie.split('=')[1]) }
+    const session = await db.session.findUniqueOrThrow({ where })
+    const denied = () => request(dashboard).get(path).set('Cookie', cookie).expect(401)
+    await db.session.update({ where, data: { expiresAt: new Date(0) } })
+    await denied()
+    await db.session.update({ where, data: { expiresAt: session.expiresAt } })
+    await db.user.update({ where: { email: ownerEmail }, data: { status: 'DISABLED' } })
+    try { await denied() } finally {
+      await db.user.update({ where: { email: ownerEmail }, data: { status: 'ACTIVE' } })
+    }
+    await db.session.update({ where, data: { revokedAt: new Date() } })
+    await denied()
+  })
+
+  it('returns live publication totals and bounded safe activity only to the owner', async () => {
+    const dashboard = createApp(repository, origins, true, createDashboardRepository(() => db))
+    const slug = 'dashboard-fixture-' + randomBytes(8).toString('hex')
+    const posts = (['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const).map(publicationStatus => ({
+      slug: slug + '-' + publicationStatus.toLowerCase(), title: 'Synthetic journal', excerpt: 'Fixture',
+      content: 'Fixture', category: 'Fixture', publicationStatus,
+    }))
+    const journal = await db.blogPost.groupBy({ by: ['publicationStatus'], _count: { _all: true } })
+    await db.blogPost.createMany({ data: posts })
+    try {
+      await db.auditLog.createMany({ data: [
+        ...Array.from({ length: 11 }, (_, index) => ({
+          action: 'LOGIN_SUCCESS', entityType: 'Authentication', createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
+          changeMetadata: { testOnly: 'redact this fixture' },
+        })),
+        { action: 'UNRECOGNIZED_FIXTURE', entityType: 'Authentication', createdAt: new Date(Date.UTC(2030, 0, 1)) },
+      ] })
+      const loadDashboard = async (email: string) => {
+        const loginResponse = await request(dashboard).post(prefix + 'login')
+          .set('Origin', origin).set('X-Auth-Intent', 'login').send({ email, password }).expect(200)
+        return request(dashboard).get('/api/v1/admin/dashboard')
+          .set('Cookie', getCookie(loginResponse.headers).split(';')[0])
+          .expect('Cache-Control', 'private, no-store').expect(200)
+      }
+      const owner = (await loadDashboard(ownerEmail)).body.data
+      expect(owner.permissions.canViewAuditActivity).toBe(true)
+      expect(owner.system.database).toBe('connected')
+      expect(owner.content.journalPosts).toEqual({
+        total: journal.reduce((total, row) => total + row._count._all, 3),
+        draft: 1 + (journal.find(row => row.publicationStatus === 'DRAFT')?._count._all ?? 0),
+        published: 1 + (journal.find(row => row.publicationStatus === 'PUBLISHED')?._count._all ?? 0),
+        archived: 1 + (journal.find(row => row.publicationStatus === 'ARCHIVED')?._count._all ?? 0),
+      })
+      expect(owner.content.tours.total).toBe(await db.tour.count())
+      expect(owner.content.destinations.total).toBe(await db.destination.count())
+      expect(owner.content.experiences.total).toBe(await db.experience.count())
+      expect(owner.recentActivity).toHaveLength(10)
+      expect(owner.recentActivity.every((item: object) => Object.keys(item).sort().join(',') === 'label,timestamp')).toBe(true)
+      const timestamps = owner.recentActivity.map((item: { timestamp: string }) => item.timestamp)
+      expect(timestamps).toEqual([...timestamps].sort().reverse())
+      expect(timestamps).not.toContain(new Date(Date.UTC(2030, 0, 1)).toISOString())
+      for (const role of ['EDITOR', 'ADMIN'] as const) {
+        await db.user.update({ where: { email: editorEmail }, data: { role } })
+        const permitted = (await loadDashboard(editorEmail)).body.data
+        expect(permitted.permissions.canViewAuditActivity).toBe(false)
+        expect(permitted).not.toHaveProperty('recentActivity')
+        expect(permitted.content).toEqual(owner.content)
+      }
+    } finally {
+      await db.blogPost.deleteMany({ where: { slug: { in: posts.map(post => post.slug) } } })
+    }
   })
 })

@@ -2,6 +2,8 @@
 
 Each sub-phase ends with owner review. Keep PRELAUNCH enabled and use synthetic fixtures for workflow tests.
 
+Phase 04C is complete and verified locally. See the [final verification report](PHASE_04C_FINAL_REPORT.md). Phase 04D requires explicit owner approval.
+
 | Phase | Deliverable | Acceptance criteria |
 | --- | --- | --- |
 | 04A | Audit and database foundation | Classify current code, verify baseline API and tools, apply reviewed additive migration after backup, regenerate the client, and verify migration status and existing data preservation. |

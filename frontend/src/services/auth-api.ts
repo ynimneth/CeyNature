@@ -1,6 +1,6 @@
 export type AdminRole = 'OWNER' | 'ADMIN' | 'EDITOR'
 export type AdminUser = { id: string; name: string; email: string; role: AdminRole }
-const base = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV
+export const adminApiBase = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV
   ? `http://${window.location.hostname}:4000/api/v1`
   : '/api/v1')
 
@@ -13,7 +13,7 @@ export class AuthApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${base}/auth/${path}`, { ...init, credentials: 'include', cache: 'no-store' })
+  const response = await fetch(`${adminApiBase}/auth/${path}`, { ...init, credentials: 'include', cache: 'no-store' })
   const body = await response.json() as { success: true; data: T } | { success: false; error: { message: string } }
   if (!response.ok || !body.success) {
     throw new AuthApiError(response.status, !body.success ? body.error.message : 'Authentication is unavailable.')

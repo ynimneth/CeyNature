@@ -81,3 +81,7 @@ Phase 04B uses Argon2id through the pinned Windows-compatible library, a transac
 ## ADR-021: Verify the isolated authentication test target
 
 Final verification reused the migrated ceynature_auth_test_phase04b database. The test suite allows ceynature_tours_test for fresh setups. It validates the connection URL before connecting and checks the actual database name and public schema before enabling fixture writes or cleanup.
+
+## ADR-022: Read-only dashboard with owner-only activity
+
+The dashboard groups existing publication statuses in a repeatable-read snapshot. Successful reads confirm database connectivity and return the runtime PRELAUNCH flag. The existing permission matrix grants no audit access to ADMIN or EDITOR, so the dashboard permits only OWNER to read recent activity. The query selects only event labels and timestamps, with a maximum of ten events. Dashboard requests use the existing session middleware and activity policy.

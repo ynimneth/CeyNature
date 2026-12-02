@@ -231,3 +231,14 @@ Status: complete. The owner confirmed successful bootstrap and sign-in. Phase 04
 - Verified the isolation guard rejects development targets. Read-only comparisons confirmed preservation of the real OWNER, development sessions, audit events, public content and settings.
 - Live health, readiness, public lists and sample details returned HTTP 200 with PRELAUNCH enabled. Lint, typecheck, build, npm audit and the Git diff whitespace check passed.
 - See the [final verification report](PHASE_04B_FINAL_REPORT.md) for PowerShell commands and coverage.
+
+## Phase 04C — Professional admin dashboard
+
+Status: complete and verified locally. Phase 04D requires explicit owner approval.
+
+- Started from clean dev at cafab97. The Phase 04B baseline passed all 18 tests against the existing isolated PostgreSQL database.
+- Replaced the temporary landing with a responsive workspace, health and retrieval status, database content counts, owner-only recent activity, and manual refresh. Reused the existing authentication and role guards. No migration or dependency was required.
+- Final validation passed lint, typecheck, Prisma schema validation and development migration status, both builds, and all 20 tests across six files, including 11 PostgreSQL integration tests. npm audit found zero vulnerabilities. The build emitted the existing non-failing Zod annotation warnings.
+- Edge checks with synthetic credentials covered 320, 360, 390, 768, 1024 and 1440 px widths, drawer keyboard and focus behavior, skip link, login, noindex, logout, revoked-session redirection and recovery from network errors, 403 and invalid responses. This was a targeted browser check.
+- Development API health, readiness, all four public lists and sample details returned HTTP 200. PRELAUNCH was active, representative commercial POST routes returned 404, and the existing active OWNER was verified without account changes.
+- Final verification repeated the isolated suite with 20 passed, 0 failed and 0 skipped. It also verified loading, empty states, expired-session redirection and database preservation. See the [final report](PHASE_04C_FINAL_REPORT.md) and [admin guide](ADMIN_GUIDE.md).

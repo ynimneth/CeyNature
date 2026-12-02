@@ -33,6 +33,8 @@ The frontend runs at `http://localhost:5173`. The API is at `http://localhost:40
 
 With both database migrations applied, run `npm.cmd run admin:bootstrap` in an interactive PowerShell terminal from the repository root. Enter your name, email and hidden passphrase when prompted. Start both development servers and open [Admin Portal](http://localhost:5173/admin/login). See [authentication setup and API documentation](docs/AUTHENTICATION.md) for the exact setup steps, session behavior and security settings.
 
+After signing in, the [admin dashboard](http://localhost:5173/admin) shows current PostgreSQL content counts and the server's PRELAUNCH state. Owners can also see a short administrative activity summary. See the [admin guide](docs/ADMIN_GUIDE.md) and [dashboard API contract](docs/API.md#admin-dashboard).
+
 ## Validation
 
 ```powershell

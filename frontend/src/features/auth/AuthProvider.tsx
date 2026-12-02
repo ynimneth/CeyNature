@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { AuthContext, type AuthState } from './AuthContext'
 import { AuthApiError, getCurrentUser, signIn, signOut } from '../../services/auth-api'
@@ -6,6 +6,10 @@ import { AuthApiError, getCurrentUser, signIn, signOut } from '../../services/au
 export function AuthProvider() {
   const [state, setState] = useState<AuthState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const refresh = useCallback(() => {
+    setState({ status: 'loading' })
+    setAttempt(value => value + 1)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -20,7 +24,7 @@ export function AuthProvider() {
 
   return <AuthContext.Provider value={{
     state,
-    refresh: () => { setState({ status: 'loading' }); setAttempt(value => value + 1) },
+    refresh,
     login: async (email, password) => {
       await signIn(email, password)
       const user = await getCurrentUser().catch(() => { throw new Error('Session verification failed.') })
@@ -30,5 +34,5 @@ export function AuthProvider() {
       await signOut()
       setState({ status: 'anonymous' })
     },
-  }}><Outlet /></AuthContext.Provider>
+  }}><meta name="robots" content="noindex, nofollow" /><Outlet /></AuthContext.Provider>
 }
