@@ -147,4 +147,87 @@ The migration and seed completed successfully, and rerunning the seed was idempo
 - [x] Initial migration was applied only to the confirmed empty development database.
 - [x] Seed content is draft-only and repeatable.
 - [x] Prelaunch restrictions remain active; no commercial endpoint exists.
-- [ ] Owner approval required before Phase 04.
+- [x] Owner approved Phase 04A. Later Phase 04 sub-phases require separate approval.
+
+## Audit remediation — Step 2: local CORS compatibility
+
+Status: complete.
+
+- Updated [backend/src/app.ts](../backend/src/app.ts) to explicitly allow the configured frontend origin and both supported local Vite origins.
+- Verified response headers: `localhost:5173` and `127.0.0.1:5173` receive matching `Access-Control-Allow-Origin` values; an unsupported origin receives no CORS allow header.
+- No wildcard CORS was enabled.
+- Lint, typecheck, tests, production build and npm audit passed after the change.
+
+## Audit remediation — Step 3: tour filters and draft tourism content
+
+Status: complete.
+
+- Added server-backed search, interest/category, duration and destination filters to the tours page.
+- Added structured draft inclusions, exclusions, season notes and accessibility notes to the five tour definitions.
+- Expanded all five draft itineraries to match their stated day counts.
+- Added Kitulgala, Buduruwagala and Diyaluma draft destinations; the destination seed now contains 14 records.
+- Ran the idempotent draft seed. No records were deleted and no commercial, customer, booking, payment or financial records were created.
+- Verified real API responses for short and long duration filters, the Galle destination filter, CT-001’s seven itinerary days, and the new destination detail routes.
+- Lint, typecheck, tests, build, npm audit and Prisma validation passed.
+## Audit remediation — Step 4: official logo integration
+
+Status: complete.
+
+- Integrated the owner-provided monochrome logo into the responsive light header.
+- Integrated the owner-provided white logo into the dark footer.
+- Added descriptive alternative text and preserved the existing navigation, prelaunch banner and responsive layout.
+- Updated asset provenance in `docs/ASSETS.md`.
+
+Verification:
+
+- `npm.cmd run lint`: passed.
+- `npm.cmd run typecheck`: passed for frontend and backend.
+- `npm.cmd test -- --run`: passed — 3 files, 4 tests.
+- `npm.cmd run build`: passed for frontend and backend; Vite emitted only existing non-failing Zod comment-annotation warnings.
+- `npm.cmd audit --audit-level=high`: passed — 0 vulnerabilities.
+- Browser check at 360, 390, 768, 1024 and 1440px: header/footer logos visible, descriptive alternative text present, and no horizontal overflow beyond the browser scrollbar.
+## Audit remediation — Step 5: keyboard accessibility baseline
+
+Status: complete.
+
+- Made the shared `<main>` landmark focusable so the existing skip link works for keyboard and assistive-technology users.
+- Added a consistent visible `:focus-visible` outline for links, buttons and form controls.
+- Preserved the existing reduced-motion preference behavior and prelaunch restrictions.
+
+Verification:
+
+- `npm.cmd run lint`: passed.
+- `npm.cmd run typecheck`: passed for frontend and backend.
+- `npm.cmd test -- --run`: passed — 3 files, 4 tests.
+- `npm.cmd run build`: passed; only existing non-failing Zod/Rollup comment warnings were emitted.
+- Browser keyboard check: passed — Tab reached the skip link and activating it focused `main#main-content`.
+- The live detail page’s content request returned a connection-reset error because the separate backend on port 4000 was unavailable during the check; the frontend fallback rendered correctly.
+
+## Phase 04A — Implementation recovery and database foundation
+
+Status: complete. The owner approved Phase 04B, recorded below.
+
+- The preceding accessibility work is historical. Phase 04A audited the actual source and reused the existing User, Session and AuditLog tables.
+- Applied 20261202080000_phase04a_admin_foundation after verifying the local target, reviewing the additive SQL and checking a PostgreSQL backup archive. Counts and full-row digests matched for all 19 tables.
+- Prisma validation, client generation, migration status and live schema diff passed. Express health, readiness and all four public list endpoints returned HTTP 200 with PostgreSQL connected and prelaunch enabled.
+- Lint, typecheck, tests (4 tests across 3 files), both builds and npm audit passed. Vite reported existing non-failing Zod annotation warnings. Tests and build passed after esbuild's sandbox path restriction was lifted, and the npm audit registry retry reported zero vulnerabilities.
+- See [the implementation audit](PHASE_04_AUDIT.md) and [the sub-phase plan](PHASE_04_IMPLEMENTATION_PLAN.md).
+
+## Phase 04B — Secure authentication and admin login
+
+Status: complete. The owner confirmed successful bootstrap and sign-in. Phase 04C requires explicit approval.
+
+- Added interactive owner bootstrap, Argon2id password handling, digest-only revocable sessions, login throttling, credentialed CORS, CSRF and backend permission middleware.
+- Added the branded sign-in screen and a minimal session-protected admin landing with logout.
+- Reused the existing User, Session and AuditLog tables. Automated and browser authentication used a separate local PostgreSQL test database. PRELAUNCH stayed active.
+- The interactive Windows bootstrap verified hidden prompts and first-owner creation in the test database. Edge verified sign-in, refresh, logout, revoked-session redirects, mobile layout and network error feedback.
+- Prisma validation and generation passed. Migration status reported both existing migrations applied. Owner database counts and full-row digests matched the baseline, and all six public endpoints returned HTTP 200.
+- Lint, typecheck, build, git diff --check and all 18 tests across 6 files passed. npm audit reported zero vulnerabilities. Vite emitted the existing non-failing Zod comment-annotation warnings.
+- Documented the [owner setup, API and security controls](AUTHENTICATION.md).
+
+### Phase 04B final verification
+
+- Reproduced the default 9 passed and 9 skipped result with AUTH_TEST_DATABASE_URL unset. Enabled integration against the existing isolated database and verified 18 passed, including all 9 integration tests, with zero failures or skips.
+- Verified the isolation guard rejects development targets. Read-only comparisons confirmed preservation of the real OWNER, development sessions, audit events, public content and settings.
+- Live health, readiness, public lists and sample details returned HTTP 200 with PRELAUNCH enabled. Lint, typecheck, build, npm audit and the Git diff whitespace check passed.
+- See the [final verification report](PHASE_04B_FINAL_REPORT.md) for PowerShell commands and coverage.

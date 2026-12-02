@@ -20,7 +20,17 @@ async function seedTours() {
     const duration = durationParts(tour.duration)
     const saved = await prisma.tour.upsert({
       where: { code: tour.id },
-      update: {},
+      update: {
+        title: tour.title,
+        shortDescription: tour.description,
+        durationDays: duration.days,
+        durationNights: duration.nights,
+        category: tour.category,
+        travelStyle: tour.travelStyle,
+        highlights: tour.highlights,
+        inclusions: tour.inclusions,
+        exclusions: tour.exclusions,
+      },
       create: {
         code: tour.id,
         slug: tour.slug,

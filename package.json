@@ -20,11 +20,14 @@
     "test": "vitest run --config vitest.config.ts",
     "db:generate": "prisma generate --config prisma.config.ts",
     "db:validate": "prisma validate --config prisma.config.ts",
-    "db:seed": "node backend/prisma/seed.ts"
+    "db:seed": "node backend/prisma/seed.ts",
+    "admin:bootstrap": "node backend/src/commands/admin.ts bootstrap",
+    "admin:sessions:cleanup": "node backend/src/commands/admin.ts cleanup"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "argon2": "0.45.2",
     "cors": "^2.8.5",
     "dotenv": "^18.0.10",
     "express": "^5.1.0",
@@ -62,6 +65,7 @@
     "vitest": "^4.0.14"
   },
   "allowScripts": {
+    "argon2@0.45.2": true,
     "@prisma/engines@7.10.1": true,
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true

@@ -55,3 +55,29 @@ Public content routes are registered under `/api/v1` and query Prisma repositori
 ## ADR-014: Initial Phase 03 migration and seed
 
 The initial migration was applied only after confirming the owner database was reachable and empty. The seed uses stable slugs and `upsert` operations with empty updates, so rerunning it is safe and does not overwrite owner edits. Commercial and personal operational records remain unseeded.
+
+## ADR-015: Explicit local development CORS origins
+
+The backend allows the configured `FRONTEND_ORIGIN` plus the two standard local Vite origins, `http://localhost:5173` and `http://127.0.0.1:5173`. Unknown origins remain rejected. This keeps local browser testing reliable without enabling wildcard CORS.
+
+## ADR-016: Draft tour filters remain server-backed
+
+Tour search, interest/category, duration and destination filters are sent to the public API and evaluated by the Prisma repository. The frontend keeps only the option labels needed to render controls. Draft content remains illustrative and no commercial availability or pricing is inferred from filtering.
+## ADR-017: Owner-provided logo integration
+
+The verified owner-provided monochrome logo is used in the light header and the white-on-forest logo is used in the footer. The assets remain local to the frontend and are loaded through the Vite asset pipeline; no external image service is required. Descriptive alternative text identifies the brand and journey descriptor for assistive technology.
+## ADR-018: Shared keyboard accessibility baseline
+
+The skip link now targets a focusable main landmark, and shared interactive elements receive a consistent visible `:focus-visible` outline. This improves keyboard navigation without changing the visual layout or introducing a third-party accessibility dependency. Reduced-motion behavior remains preserved in the global stylesheet.
+
+## ADR-019: Extend the existing administration tables
+
+Phase 04A retains the existing User, Session and AuditLog model names, role/status enums and foreign keys. Session deletion cascades from its user, while the audit actor foreign key becomes null so history survives. The additive SQL migration enforces lowercase whitespace-free email, lowercase SHA-256 digest format and JSON-object audit metadata. These CHECK constraints live in SQL and must be preserved in future migrations. Phase 04B will validate email syntax, hash passwords and tokens before persistence, and allowlist audit fields at the service boundary.
+
+## ADR-020: Database-backed admin sessions
+
+Phase 04B uses Argon2id through the pinned Windows-compatible library, a transaction advisory lock for first-owner creation, and the existing Prisma models. Authentication uses a host-only HttpOnly cookie with an opaque 256-bit token. PostgreSQL stores only its SHA-256 digest. A domain-separated HMAC derives a CSRF token from the current session token. The local rate limiter uses a bounded memory budget, and deployment requires a shared limiter for multiple API instances. The permission matrix reserves account and sensitive settings management for OWNER and publishing for OWNER or ADMIN.
+
+## ADR-021: Verify the isolated authentication test target
+
+Final verification reused the migrated ceynature_auth_test_phase04b database. The test suite allows ceynature_tours_test for fresh setups. It validates the connection URL before connecting and checks the actual database name and public schema before enabling fixture writes or cleanup.

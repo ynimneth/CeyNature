@@ -4,7 +4,7 @@ No image, logo, icon, or other binary assets were supplied in the workspace for 
 
 ## Phase 02 status
 
-No approved photography or official logo was added. Public routes use accessible, clearly labeled colour placeholders with the replacement requirement embedded in their alternative text. The temporary wordmark remains typographic. Before launch, replace each placeholder with owner-provided or appropriately licensed Sri Lankan photography, record the source and licence here, and optimise the approved assets for responsive delivery.
+No approved photography was added. Public routes use accessible, clearly labeled colour placeholders with the replacement requirement embedded in their alternative text. The owner-provided logo is now integrated into the shared header and footer. Before launch, replace each placeholder with owner-provided or appropriately licensed Sri Lankan photography, record the source and licence here, and optimise the approved assets for responsive delivery.
 
 External font requests were intentionally avoided. The CSS declares Playfair Display and Inter first, followed by local/system fallbacks.
 
@@ -16,4 +16,4 @@ The following owner-provided logo files are present under `frontend/src/assets/b
 - `ceynature-monochrome-logo.png`
 - `ceynature-white-logo-dark-background.png`
 
-They were preserved from the existing misspelled `frontend/src/assests/brand/` directory and moved without content changes. They are available for the next approved visual integration pass; no substitute logo was invented.
+They were preserved from the existing misspelled `frontend/src/assests/brand/` directory and moved without content changes. The monochrome logo is used in the light site header and the white logo is used in the dark site footer. The primary logo remains available for a future approved use; no substitute logo was invented.

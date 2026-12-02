@@ -8,6 +8,10 @@ export type Tour = {
   destinations: string[]
   highlights: string[]
   itinerary: string[]
+  inclusions: string[]
+  exclusions: string[]
+  season: string
+  accessibility: string
   travelStyle: string
   illustrative: boolean
 }

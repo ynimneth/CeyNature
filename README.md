@@ -4,7 +4,7 @@ Prelaunch foundation for Ceynature Tours — Sri Lanka Private Journeys. The cur
 
 ## Requirements
 
-- Node.js 22.11+ (Node.js 26.13.1 verified; Prisma 7.10.1 supports Node 20.19+, 22.12+, or 24+)
+- Node.js 22.18+ on the 22.x line, or a supported release of Node.js 24 or later. Verified on Windows with Node.js 26.13.1.
 - npm 10+ (npm 11.20.0 verified)
 - PostgreSQL is required for the database-backed API and optional for frontend-only work.
 
@@ -12,7 +12,7 @@ Prelaunch foundation for Ceynature Tours — Sri Lanka Private Journeys. The cur
 
 ```powershell
 npm.cmd install
-Copy-Item .env.example .env
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 ```
 
 Run the frontend in one terminal:
@@ -29,6 +29,10 @@ npm.cmd run dev:backend
 
 The frontend runs at `http://localhost:5173`. The API is at `http://localhost:4000/api/v1`; readiness is `http://localhost:4000/api/v1/health/ready`.
 
+## Admin sign-in
+
+With both database migrations applied, run `npm.cmd run admin:bootstrap` in an interactive PowerShell terminal from the repository root. Enter your name, email and hidden passphrase when prompted. Start both development servers and open [Admin Portal](http://localhost:5173/admin/login). See [authentication setup and API documentation](docs/AUTHENTICATION.md) for the exact setup steps, session behavior and security settings.
+
 ## Validation
 
 ```powershell
@@ -43,9 +47,17 @@ Generate and validate the Prisma client without connecting to PostgreSQL:
 ```powershell
 npm.cmd run db:generate
 npm.cmd run db:validate
-npx.cmd prisma migrate dev --name <reviewed-name> --config prisma.config.ts
-npm.cmd run db:seed
 ```
+
+Check migration history against the configured local development database:
+
+```powershell
+npx.cmd prisma migrate status --config prisma.config.ts
+```
+
+Phase 04A extends the existing administration tables. Confirm the target and take a verified backup before applying reviewed pending migrations with `npx.cmd prisma migrate deploy --config prisma.config.ts`, then regenerate the client and check migration status. See the [Phase 04 audit and recovery procedure](docs/PHASE_04_AUDIT.md) and [implementation plan](docs/PHASE_04_IMPLEMENTATION_PLAN.md).
+
+For a fresh local development database, populate draft content with `npm.cmd run db:seed` after applying migrations.
 
 The Prisma 7 config is in `prisma.config.ts`, and the generated client is written to `backend/src/generated/prisma/`. The owner-configured `.env` supplies `DATABASE_URL`; it is never overwritten by the setup commands. The initial migration was applied only after a read-only database check, and the idempotent seed contains draft tourism content only.
 

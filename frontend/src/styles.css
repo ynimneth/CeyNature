@@ -8,6 +8,8 @@ html { scroll-behavior: smooth; }
 body { margin: 0; min-width: 320px; }
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; }
+:where(a, button, input, select, textarea):focus-visible { outline: 3px solid #D6AD65; outline-offset: 3px; }
+#main-content:focus { outline: none; }
 .font-display { font-family: 'Playfair Display', Georgia, serif; font-weight: 400; }
 .eyebrow { font-size: .68rem; line-height: 1; text-transform: uppercase; letter-spacing: .18em; }
 .skip-link { position: fixed; z-index: 50; left: 1rem; top: -4rem; background: #D6AD65; color: #123D35; padding: .75rem 1rem; font-size: .875rem; }

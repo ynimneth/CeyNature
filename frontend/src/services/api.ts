@@ -12,6 +12,8 @@ type ApiTour = {
   itineraryDays: { dayNumber: number; title: string; description: string; activities: string[]; illustrativeAccommodation: string | null; destination: { name: string; slug: string } | null }[]
 }
 
+export type TourFilters = { query?: string; category?: string; duration?: 'short' | 'medium' | 'long'; destination?: string }
+
 type ApiDestination = { id: string; slug: string; name: string; region: string; shortDescription: string; detailedDescription: string; attractions: string[]; travelSeason: string; imageReferences: string[] }
 type ApiExperience = { id: string; slug: string; title: string; category: string; shortDescription: string; detailedDescription: string; imageReferences: string[] }
 type ApiBlogPost = { id: string; slug: string; title: string; excerpt: string; content: string; coverImage: string | null; category: string; seoTitle: string | null; seoDescription: string | null; publishedAt: string | null }
@@ -41,6 +43,10 @@ function mapTour(item: ApiTour): Tour {
     destinations: item.itineraryDays.flatMap((day) => day.destination ? [day.destination.name] : []),
     highlights: item.highlights,
     itinerary: item.itineraryDays.map((day) => day.title),
+    inclusions: item.inclusions,
+    exclusions: item.exclusions,
+    season: 'Seasonality and route timing require owner and local validation.',
+    accessibility: 'Accessibility requirements must be reviewed route by route before any future quotation.',
     travelStyle: item.travelStyle,
     illustrative: true,
   }
@@ -58,8 +64,13 @@ function mapPost(item: ApiBlogPost): JournalPost {
   return { slug: item.slug, title: item.title, excerpt: item.excerpt, category: item.category, readTime: 'Draft article' }
 }
 
-export async function fetchTours(signal?: AbortSignal, query = '') {
-  const result = await requestPage<ApiTour>(`/tours?limit=50${query ? `&search=${encodeURIComponent(query)}` : ''}`, signal)
+export async function fetchTours(signal?: AbortSignal, filters: TourFilters = {}) {
+  const params = new URLSearchParams({ limit: '50' })
+  if (filters.query) params.set('search', filters.query)
+  if (filters.category) params.set('category', filters.category)
+  if (filters.duration) params.set('duration', filters.duration)
+  if (filters.destination) params.set('destination', filters.destination)
+  const result = await requestPage<ApiTour>(`/tours?${params.toString()}`, signal)
   return { ...result, data: result.data.map(mapTour) }
 }
 
