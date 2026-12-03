@@ -1,6 +1,6 @@
 # Ceynature Tours
 
-Prelaunch foundation for Ceynature Tours — Sri Lanka Private Journeys. The current Phase 03 foundation provides a React/Vite frontend, an Express/TypeScript API, database-backed public draft content, Tailwind brand tokens, and Prisma 7 PostgreSQL integration. Commercial inquiries, bookings, payments, and real email are disabled.
+Prelaunch foundation for Ceynature Tours — Sri Lanka Private Journeys. The prelaunch application provides a React/Vite frontend, an Express/TypeScript API, database-backed public draft content, Tailwind brand tokens, and Prisma 7 PostgreSQL integration. Commercial inquiries, bookings, payments, and real email are disabled.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ The frontend runs at `http://localhost:5173`. The API is at `http://localhost:40
 
 ## Admin sign-in
 
-With both database migrations applied, run `npm.cmd run admin:bootstrap` in an interactive PowerShell terminal from the repository root. Enter your name, email and hidden passphrase when prompted. Start both development servers and open [Admin Portal](http://localhost:5173/admin/login). See [authentication setup and API documentation](docs/AUTHENTICATION.md) for the exact setup steps, session behavior and security settings.
+For a fresh database with all existing migrations applied, run `npm.cmd run admin:bootstrap` in an interactive PowerShell terminal from the repository root. Enter your name, email and hidden passphrase when prompted. Start both development servers and open [Admin Portal](http://localhost:5173/admin/login). See [authentication setup and API documentation](docs/AUTHENTICATION.md) for the exact setup steps, session behavior and security settings.
 
 After signing in, the [admin dashboard](http://localhost:5173/admin) shows current PostgreSQL content counts and the server's PRELAUNCH state. Owners can also see a short administrative activity summary. See the [admin guide](docs/ADMIN_GUIDE.md) and [dashboard API contract](docs/API.md#admin-dashboard).
 
@@ -88,3 +88,7 @@ All tour, destination, experience and editorial content is illustrative and requ
 No secrets belong in source control. Use `.env` locally; `.env.example` contains placeholders only. Prelaunch mode is mandatory until the owner authorizes commercial activation after required regulatory and legal clearance.
 
 If PowerShell blocks `npm.ps1`, use the Windows command shim in the same commands, for example `npm.cmd install` and `npm.cmd run build`.
+
+## Phase 04G verification
+
+See the [final report](docs/PHASE_04G_FINAL_REPORT.md), [administrative acceptance report](docs/PHASE_04_ADMIN_ACCEPTANCE.md), and [local recovery runbook](docs/BACKUP_AND_RECOVERY.md).

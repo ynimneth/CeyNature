@@ -1,10 +1,10 @@
-import { mkdtemp, readdir, rmdir, unlink } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, readdir, rmdir, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { createMediaService } from './services/admin-media.service.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import express from 'express'
 import request from 'supertest'
 import { PrismaPg } from '@prisma/adapter-pg'
@@ -628,6 +628,8 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
     await ownerPost(admin).send({}).expect(403)
     const verified=await ownerPost(admin+'/reauthenticate').send({password}).expect(200)
     const proof=verified.body.data.proof as string
+    await ownerPost(admin+'/'+owner.id+'/disable').set('X-Admin-Reauthentication',proof)
+      .type('text/plain').send('{}').expect(415)
     const another=await signed(ownerEmail)
     await request(safeApp).post(admin).set('Cookie',another.cookie).set('Origin',origin)
       .set('X-CSRF-Token',another.csrf).set('X-Admin-Reauthentication',proof).send({}).expect(403)
@@ -710,6 +712,33 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
       await post(target+'/restore',owner).send({version:archived.updatedAt}).expect(200)
       const {body}=await request(mediaApp).get(url+'/reconcile').set('Cookie',owner.cookie).expect(200)
       expect(body.data).toEqual({missing:0,untracked:0,unsafe:0})
+
+      const roots: string[] = []
+      try {
+        for (const stage of ['backup', 'restore']) {
+          roots.push(await mkdtemp(join(tmpdir(), 'ceynature-media-test-' + stage + '-')))
+        }
+        const [backup, restored] = roots
+        const restoredMedia = createMediaService(() => db, restored)
+        const asset = await db.mediaAsset.findUniqueOrThrow({ where: { id: mediaId } })
+        const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
+        for (const variant of ['display', 'thumb'] as const) {
+          const leaf = asset.storageKey + '-' + variant + '.webp'
+          const expected = digest(await readFile(join(storage, leaf)))
+          await copyFile(join(storage, leaf), join(backup, leaf))
+          await copyFile(join(backup, leaf), join(restored, leaf))
+          expect(digest(await readFile(join(backup, leaf)))).toBe(expected)
+          const recovered = await restoredMedia.image(asset.id, variant)
+          expect(digest(recovered)).toBe(expected)
+          expect(await sharp(recovered).metadata()).toMatchObject({ format: 'webp', width: 16, height: 10 })
+        }
+        expect(await restoredMedia.reconcile()).toEqual({ missing: 0, untracked: 0, unsafe: 0 })
+      } finally {
+        for (const root of roots) {
+          for (const leaf of await readdir(root)) await unlink(join(root, leaf))
+          await rmdir(root)
+        }
+      }
     } finally {
       await db.tour.deleteMany({where:{slug}})
       if(mediaId)await db.mediaAsset.delete({where:{id:mediaId}})

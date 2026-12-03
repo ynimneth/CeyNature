@@ -20,6 +20,13 @@ const list = z.strictObject({search:z.string().trim().max(100).default(''),page:
   status:z.enum(['ACTIVE','DISABLED']).optional(),sort:z.enum(['name','recent']).default('name')})
 const activation = z.strictObject({token:z.string().regex(/^[A-Za-z0-9_-]{43}$/),password})
 const noStore: RequestHandler = (_req,res,next) => {res.set('Cache-Control','private, no-store');res.set('X-Robots-Tag','noindex, nofollow');next()}
+const requireJson: RequestHandler = (req, res, next) => {
+  if (!req.is('application/json')) {
+    sendError(res, 415, 'INVALID_REQUEST_BODY', 'Send an application/json request body.')
+    return
+  }
+  next()
+}
 
 export function createAdminAccountRoutes(authenticate: ReturnType<typeof createAuthController>['authenticate'],
   auth: AuthRepository, origins: ReadonlySet<string>, accounts = createAdminAccountService()) {
@@ -47,13 +54,13 @@ export function createAdminAccountRoutes(authenticate: ReturnType<typeof createA
   const origin=requireTrustedOrigin(origins)
   const owner=requirePermission('manageUsers',auth)
   const body=express.json({limit:'8kb'})
-  const writes=[origin,requireSessionCsrf,reauthenticated,body]
-  router.post('/auth/activate',noStore,origin,rate,body,handle(async(req,res)=>{
+  const writes=[origin,requireSessionCsrf,reauthenticated,requireJson,body]
+  router.post('/auth/activate',noStore,origin,rate,requireJson,body,handle(async(req,res)=>{
     const parsed=activation.safeParse(req.body)
     if (!parsed.success) return sendError(res,400,'ACTIVATION_FAILED','The activation credential could not be used.')
     return sendSuccess(res,await accounts.redeem(parsed.data.token,parsed.data.password))
   }))
-  router.post('/auth/password',noStore,requireAuthentication(authenticate),origin,requireSessionCsrf,rate,body,handle(async(req,res)=>{
+  router.post('/auth/password',noStore,requireAuthentication(authenticate),origin,requireSessionCsrf,rate,requireJson,body,handle(async(req,res)=>{
     const parsed=z.strictObject({current:z.string().min(1).max(128),next:password,confirmation:password})
       .refine(value=>value.next===value.confirmation,{path:['confirmation'],message:'Passwords must match.'}).parse(req.body)
     return sendSuccess(res,await accounts.changePassword(req.auth!.user.id,parsed.current,parsed.next))
@@ -64,7 +71,7 @@ export function createAdminAccountRoutes(authenticate: ReturnType<typeof createA
     const {data,total}=await accounts.list(search,page,pageSize,role,status,sort)
     sendPaginated(res,data,page,pageSize,total)
   }))
-  admin.post('/reauthenticate',origin,requireSessionCsrf,rate,body,handle(async(req,res)=>{
+  admin.post('/reauthenticate',origin,requireSessionCsrf,rate,requireJson,body,handle(async(req,res)=>{
     const parsed=z.strictObject({password:z.string().min(1).max(128)}).parse(req.body)
     const identity=await auth.findUser(req.auth!.user.email)
     if (!identity || identity.id!==req.auth!.user.id || identity.status!=='ACTIVE' || !await verifyPassword(parsed.password,identity.passwordHash)) {

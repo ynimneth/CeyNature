@@ -99,3 +99,10 @@ Destination, Experience and BlogPost reuse transactional creation markers and op
 Use optional managed cover relations alongside existing image fields. Keep new media private during PRELAUNCH and store sanitized derivatives outside the web root. Add expiring, digest-only activation credentials for non-OWNER accounts. The migration and dependencies await explicit owner approval. See the [Phase 04F proposal](PHASE_04F_FINAL_REPORT.md).
 
 The owner approved the exact SQL and dependency pins. The activation row persists as the pending marker until successful redemption. Deactivation retires its credential while preserving the marker. The database-backed user-row lock coordinates redemption, enable/disable, replacement and revocation with session admission.
+
+
+## Phase 04G
+
+Phase 04G kept the existing role and activation policies, session design, Prisma schema and dependency set. Account writes now enforce the media type already used by their frontend callers. The dashboard shares the existing secondary action style with a stronger enabled border. Database recovery used a rollback transaction in the dedicated recovery database.
+
+The focused continuation retained the existing fixes and kept the browser and performance harnesses in the ignored verification location. Populated fixtures used the authorized isolated database and disposable media directories. Development preservation was checked by comparing the original archive data stream with a read-only live snapshot. No dependency, schema or application changes were needed.

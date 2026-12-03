@@ -1,0 +1,11 @@
+# Phase 04G administrative security audit
+
+The audit started at `22968f3` with a clean working tree. The preservation baseline preceded application activity. Review criteria include the [OWASP session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html), and [file upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) guidance.
+
+| ID | Module and severity | Evidence and impact | Correction and approval | Verification and status |
+|---|---|---|---|---|
+| G-01 | Account API, Low | In `admin-account.routes.ts`, JSON parsing skipped other media types, and action routes could accept an absent parsed body. The request contract did not consistently require JSON. Session, role, Origin, CSRF and reauthentication guards still applied. | Require JSON on account and credential write routes. Existing frontend calls supply JSON. Within approved scope. | The isolated regression confirmed 415 for the unsupported type. Ordinary JSON workflows passed. Resolved. |
+| G-02 | Dashboard and draft controls, Low | Secondary actions used a 25% forest border against white. The composited border had about 1.6:1 contrast against white, limiting the visibility of the control boundary. | Increase border opacity and use the shared action style on the dashboard. Within approved scope. | Contrast measurements and production build passed for the shared style. Resolved. |
+| G-03 | Login, upload and reauthentication throttles, Informational | `login-limiter.ts` stores counters in process memory. Coverage is limited to one running instance and counters reset on restart. | Retain the existing local policy. Review shared throttling and trusted proxy configuration before production. Architecture changes require approval. | Local integration coverage with a separate deployment check pending. Deferred. |
+
+The focused review identified no unresolved Critical or High entries in the register. The existing JSON regression covers 415 for a non-JSON account write. Authorized JSON activity and multipart image upload succeeded in Edge. The continuation preserved the existing role, activation, upload and PRELAUNCH policies.

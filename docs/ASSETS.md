@@ -19,3 +19,8 @@ The following owner-provided logo files are present under `frontend/src/assets/b
 - `ceynature-white-logo-dark-background.png`
 
 They were preserved from the existing misspelled `frontend/src/assests/brand/` directory and moved without content changes. The monochrome logo is used in the light site header and the white logo is used in the dark site footer. The primary logo remains available for a future approved use; no substitute logo was invented.
+
+
+## Phase 04G
+
+Phase 04G matched all three original logo SHA-256 digests. The default development media directory was absent and the development MediaAsset table was empty. Recovery tests used generated synthetic raster content.

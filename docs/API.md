@@ -53,3 +53,8 @@ Slugs are unique within a resource and fixed after creation. Search and category
 See [Destination management](DESTINATION_MANAGEMENT.md), [Experience management](EXPERIENCE_MANAGEMENT.md) and [Travel Journal management](JOURNAL_MANAGEMENT.md) for field details.
 
 Phase 04F adds protected media listing, upload, image delivery and draft cover links under `/api/v1/admin/media`. OWNER account and session management is under `/api/v1/admin/users`, with recent reauthentication on writes. OWNER audit reads are under `/api/v1/admin/audit-logs`. Credential setup uses `POST /api/v1/auth/activate`. Self-service password change uses `POST /api/v1/auth/password`. See the [media](MEDIA_MANAGEMENT.md), [account](USER_MANAGEMENT.md) and [audit](AUDIT_LOG_MANAGEMENT.md) guides.
+
+
+## Phase 04G
+
+Phase 04G requires `application/json` for activation, password change, administrative reauthentication and user write requests. Unsupported media types return 415 after applicable access guards. See the [complete permissions matrix](ADMIN_PERMISSION_MATRIX.md).

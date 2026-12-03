@@ -67,3 +67,8 @@ Dashboard access, its activity permission and tour draft management are active. 
 The isolated PostgreSQL suite exercises bootstrap concurrency, credential failure uniformity, session rotation, expiry and revocation, cookie attributes, CSRF, CORS, throttling, safe profile fields, and owner-only permission enforcement. Set `AUTH_TEST_DATABASE_URL` to a dedicated local database named `ceynature_tours_test` or `ceynature_auth_test_*`, with the existing migrations applied and empty authentication tables. An unset or empty value skips the suite. See the [final verification report](PHASE_04B_FINAL_REPORT.md) for PowerShell commands and isolation checks.
 
 Windows Edge browser checks covered public home rendering, backend readiness, unauthenticated redirection, keyboard focus, invalid credentials, network error feedback, synthetic login, refresh, logout, revoked-session redirection, password visibility and a 360 px layout. The browser test confirmed empty web storage and an HttpOnly session cookie. An interactive Windows bootstrap in the isolated database verified hidden password entry, normalized email, the OWNER role and the audit event. A separate check verified noninteractive bootstrap rejection. The owner subsequently confirmed successful bootstrap and sign-in. Production reverse-proxy behavior still needs verification in the deployment phase.
+
+
+## Phase 04G
+
+Phase 04G reconfirmed local session, CSRF, trusted Origin and reauthentication coverage. Use JSON for activation, password changes and reauthentication. Deployment TLS and proxy verification remain open. See the [security audit](ADMIN_SECURITY_AUDIT.md).

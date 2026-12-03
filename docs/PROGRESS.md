@@ -264,3 +264,10 @@ The Phase 04F brief was received at clean dev commit 263d641. The proposed depen
 Conditional approval arrived. The pre-apply activation safeguard is unresolved because the proposed workflow starts accounts disabled, the new condition forbids activation while disabled, and redemption behavior has yet to be verified in isolation. No development apply was attempted.
 
 The owner approved the explicit enable-before-redemption workflow. The activation safeguards passed in isolation. After backup and an isolated restore rehearsal, the exact approved migration applied and preservation checks passed. Media, user and audit workflows now pass local verification. The [final report](PHASE_04F_FINAL_REPORT.md) records 31 passing tests and the separately verified session activity change. Phase 04G requires explicit approval.
+
+
+## Phase 04G
+
+At the initial Phase 04G checkpoint, the database and asset baseline, route audit, JSON and contrast fixes, isolated suite, recovery rehearsals, three-role browser smoke and bounded authenticated timings were complete. The integrated role workflow, representative accessibility verification and populated benchmark were still pending at that checkpoint. See the [final report](PHASE_04G_FINAL_REPORT.md).
+
+The focused continuation completed the integrated isolated Edge workflow, the 28-view responsive accessibility sample and the bounded 16-endpoint benchmark. Final regression again passed 31 tests. The original preservation and recovery artifacts remain available. The continuation explained one later development sign-in from the retained archive without repeating recovery. Owner manual review is pending.

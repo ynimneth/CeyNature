@@ -28,3 +28,8 @@ The owner approved Phase 04B. See [Authentication](AUTHENTICATION.md) for the im
 - Set host-only HttpOnly cookies with SameSite=Lax, an explicit path and Secure in HTTPS environments. Allow insecure cookies only for local HTTP development. Use matching cookie attributes on clear. Prefer same-origin frontend and API in HTTPS environments. Where browser origins differ, configure credentialed CORS for an exact origin allowlist and keep localhost exceptions development-only.
 - Validate Origin against the configured allowlist on state-changing requests, including login. Require JSON and a custom header on login. Use a session-bound HMAC token in a custom header on authenticated writes, including logout. Read current permissions from the server and deny by default. OWNER manages accounts, roles and sensitive business settings. OWNER and ADMIN can publish, and all three roles can edit drafts.
 - Bootstrap the first OWNER through an interactive local CLI with hidden password entry and confirmation. Reject noninteractive input and pass no credentials through command arguments or logs. Serialize the first-owner check and insert in a transaction to prevent concurrent duplicate bootstrap. Audit creation using a typed metadata allowlist. Use the same redaction for login and session events. Audit metadata may carry event codes and internal IDs only.
+
+
+## Phase 04G
+
+Phase 04G evidence and open acceptance checks are recorded in the [final report](PHASE_04G_FINAL_REPORT.md) and [Phase 04 acceptance report](PHASE_04_ADMIN_ACCEPTANCE.md). Owner review is required before further phase work.

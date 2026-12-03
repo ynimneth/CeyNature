@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import type { Dashboard } from '../../services/admin-api'
 import type { DashboardContext } from './AdminLayout'
+import { action as adminAction } from './tours/tour-helpers'
 
 const collections = [
   { key: 'tours', label: 'Tours', icon: Map },
@@ -11,7 +12,7 @@ const collections = [
   { key: 'journalPosts', label: 'Journal posts', icon: BookOpen },
 ] as const
 const surface = 'rounded-lg border border-forest/15 bg-white'
-const action = 'inline-flex min-h-11 items-center gap-2 rounded border border-forest/25 bg-white px-3 text-sm font-semibold hover:bg-forest/5 disabled:opacity-60'
+const action = adminAction + ' gap-2'
 const number = new Intl.NumberFormat()
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
