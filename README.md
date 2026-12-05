@@ -92,3 +92,7 @@ If PowerShell blocks `npm.ps1`, use the Windows command shim in the same command
 ## Phase 04G verification
 
 See the [final report](docs/PHASE_04G_FINAL_REPORT.md), [administrative acceptance report](docs/PHASE_04_ADMIN_ACCEPTANCE.md), and [local recovery runbook](docs/BACKUP_AND_RECOVERY.md).
+
+## Phase 05 CRM and suppliers
+
+OWNER and ADMIN can open the business dashboard at `http://localhost:5173/admin/business`. Development supports read-only business review. The API permits business changes only in the authorized isolated synthetic database during PRELAUNCH. Use the current four migrations for isolated tests. See the [Phase 05 report](docs/PHASE_05_FINAL_REPORT.md) and [API overview](docs/API.md#phase-05-protected-business-api).

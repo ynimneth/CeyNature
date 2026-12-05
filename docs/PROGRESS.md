@@ -271,3 +271,19 @@ The owner approved the explicit enable-before-redemption workflow. The activatio
 At the initial Phase 04G checkpoint, the database and asset baseline, route audit, JSON and contrast fixes, isolated suite, recovery rehearsals, three-role browser smoke and bounded authenticated timings were complete. The integrated role workflow, representative accessibility verification and populated benchmark were still pending at that checkpoint. See the [final report](PHASE_04G_FINAL_REPORT.md).
 
 The focused continuation completed the integrated isolated Edge workflow, the 28-view responsive accessibility sample and the bounded 16-endpoint benchmark. Final regression again passed 31 tests. The original preservation and recovery artifacts remain available. The continuation explained one later development sign-in from the retained archive without repeating recovery. Owner manual review is pending.
+
+## Phase 05A
+
+Started at clean `dev` checkpoint `a4458be`. Captured the original Phase 05 preservation baseline, audited the existing business models, validated the proposed Prisma schema and rehearsed the exact SQL in an isolated rollback transaction. At that checkpoint, development migration and business permission activation were awaiting explicit approval. See the [Phase 05 plan](PHASE_05_IMPLEMENTATION_PLAN.md).
+
+The conditional approval set evaluation scores to 0–5. The initial SQL enforced 1–5, so the migration was paused at that checkpoint. The revised SQL passed the expanded isolated rollback rehearsal. An earlier attempt committed in the isolated test database due to a harness error. The targeted cleanup and guarded rerun succeeded, with no development writes. The original baseline and a separate, more detailed read-only preflight are retained. [Database audit](PHASE_05_DATABASE_AUDIT.md)
+
+The owner subsequently approved the revised checksum and authorized the isolated recovery target. A fresh locked backup and rollback restore matched all 22 table digests and 24 relationship summaries. The API listener and development database client blocked deployment at that checkpoint.
+
+At the first resume checkpoint, both application listeners were clear and the verified backup baseline still matched. One idle pgAdmin development client remained connected at that point.
+
+At the next resume, pgAdmin was disconnected. A Node listener reopened port 4000 after the initial check, and the deployment guard stopped before any schema changes. The latest backup baseline and checksums still matched. Neither the development migration nor Phase 05B implementation had started at that checkpoint.
+
+After the owner stopped the listener and watcher, the guarded Prisma deployment applied only the approved Phase 05 migration. Original data, ledger rows, relationships and assets matched the verified pre-apply snapshot. Development and the isolated test database now use the same approved schema. The CRM, pipeline, communications, follow-up, supplier and business dashboard checkpoints were implemented on the existing admin stack. [Database evidence](PHASE_05_DATABASE_AUDIT.md) · [Implementation plan](PHASE_05_IMPLEMENTATION_PLAN.md)
+
+The final suite passed 37 tests, including 21 PostgreSQL integrations. The isolated Edge workflow passed and returned 120 successful measured API requests. Public read-only smoke, PRELAUNCH boundaries and the closing development preservation check passed. Owner manual acceptance remains pending. [Final report](PHASE_05_FINAL_REPORT.md)

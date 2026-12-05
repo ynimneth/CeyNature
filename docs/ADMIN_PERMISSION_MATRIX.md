@@ -31,3 +31,5 @@ Paths are relative to `/api/v1`. Express also handles HEAD on GET handlers. CORS
 | GET /health, /health/ready; GET /{tours,destinations,experiences,blog} and matching /:slug | Public | Health and public demonstration catalog only |
 
 There are no registered publication, permanent deletion, audit mutation or commercial routes. The matrix reflects source registrations and existing integration coverage spans representative routes.
+
+Phase 05 adds owner-approved business routes. See the [business permission matrix](BUSINESS_PERMISSION_MATRIX.md) for OWNER, ADMIN and EDITOR access and the isolated PRELAUNCH write boundary.

@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import { SiteLayout } from './components/layout/SiteLayout'
 import { AboutPage, BlogDetailPage, BlogPage, ContactPage, DestinationDetailPage, DestinationsPage, ExperienceDetailPage, ExperiencesPage, HomePage, LegalPage, NotFoundPage, TailorMadePage, TourDetailPage, ToursPage } from './pages/PublicPages'
 
@@ -17,11 +18,23 @@ import { ContentRecord } from './features/admin/content/ContentRecord'
 import { MediaListPage, MediaRecordPage } from './features/admin/operations/MediaPages'
 import { AccountListPage, AccountRecordPage, CredentialsPage } from './features/admin/operations/AccountPages'
 import { AuditListPage, AuditDetailPage } from './features/admin/operations/AuditPages'
+const BusinessCreate = lazy(() => import('./features/admin/business/BusinessPages').then(module => ({ default: module.BusinessCreate })))
+const BusinessList = lazy(() => import('./features/admin/business/BusinessPages').then(module => ({ default: module.BusinessList })))
+const BusinessRecord = lazy(() => import('./features/admin/business/BusinessPages').then(module => ({ default: module.BusinessRecord })))
+const BusinessDashboard = lazy(() => import('./features/admin/business/BusinessDashboard').then(module => ({ default: module.BusinessDashboard })))
 
 export function App() {
   return <BrowserRouter><Routes><Route element={<AuthProvider />}><Route path="/admin/login" element={<AdminLoginPage />} /><Route path="/admin/activate" element={<CredentialsPage mode="activation"/>}/><Route element={<ProtectedAdminRoute roles={['OWNER', 'ADMIN', 'EDITOR']} />}><Route path="/admin" element={<AdminLayout />}><Route index element={<DashboardPage />} /><Route path="media" element={<MediaListPage/>}/><Route path="media/upload" element={<MediaRecordPage mode="upload"/>}/>
   <Route path="media/:id" element={<MediaRecordPage mode="detail"/>}/><Route path="media/:id/edit" element={<MediaRecordPage mode="edit"/>}/>
   <Route path="password" element={<CredentialsPage mode="password"/>}/>
+  <Route element={<Suspense fallback={<p role="status">Loading business workspace…</p>}><ProtectedAdminRoute roles={['OWNER', 'ADMIN']}/></Suspense>}>
+    <Route path="business" element={<BusinessDashboard/>}/>
+    {(['customers', 'inquiries', 'follow-ups', 'suppliers'] as const).map(kind => <Route key={kind} path={kind}>
+      <Route index element={<BusinessList key={kind} kind={kind}/>}/>
+      <Route path="new" element={<BusinessCreate key={kind} kind={kind}/>}/>
+      <Route path=":id" element={<BusinessRecord kind={kind}/>}/>
+    </Route>)}
+  </Route>
   <Route element={<ProtectedAdminRoute roles={['OWNER']}/>}>
     <Route path="users" element={<AccountListPage/>}/><Route path="users/new" element={<AccountRecordPage mode="new"/>}/>
     <Route path="users/:id" element={<AccountRecordPage mode="detail"/>}/><Route path="users/:id/edit" element={<AccountRecordPage mode="edit"/>}/>

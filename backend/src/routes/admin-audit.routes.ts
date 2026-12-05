@@ -5,12 +5,14 @@ import { handle } from '../controllers/admin-tour.controller.ts'
 import { requireAuthentication,requirePermission } from '../middleware/auth.middleware.ts'
 import type { AuthRepository } from '../repositories/auth.repository.ts'
 import { getPrismaClient } from '../services/prisma.ts'
-import { activityLabels } from '../services/dashboard.service.ts'
+import { activityLabels as administrativeActivityLabels } from '../services/dashboard.service.ts'
+import { businessAuditLabels } from '../services/business-shared.ts'
 import { TourError } from '../services/admin-tour.service.ts'
 import { sendPaginated,sendSuccess } from '../utils/api-response.ts'
 import type { Prisma } from '../generated/prisma/client.ts'
 
-const entities=['Authentication','Session','User','Tour','Destination','Experience','BlogPost','MediaAsset'] as const
+const activityLabels = { ...administrativeActivityLabels, ...businessAuditLabels }
+const entities=['Authentication','Session','User','Tour','Destination','Experience','BlogPost','MediaAsset','Customer','Inquiry','FollowUpTask','Supplier'] as const
 const id=z.uuid()
 const query=z.strictObject({
  search:z.string().trim().max(80).default(''),

@@ -20,6 +20,7 @@ import { createAdminMediaRoutes } from './routes/admin-media.routes.ts'
 import { createMediaService } from './services/admin-media.service.ts'
 import { createAdminAuditRoutes } from './routes/admin-audit.routes.ts'
 import { getPrismaClient } from './services/prisma.ts'
+import { createBusinessRoutes } from './routes/business.routes.ts'
 
 export function createApp(authRepository = createAuthRepository(), origins = trustedOrigins, allowLocalHttp = localHttp,
   dashboardRepository = createDashboardRepository(), tourRepository = createAdminTourRepository(), contentRepository = createContentRepository,
@@ -43,6 +44,7 @@ export function createApp(authRepository = createAuthRepository(), origins = tru
   app.use('/api/v1/admin/tours', createAdminTourRouter(auth.authenticate, authRepository, tourRepository, origins))
   app.use('/api/v1/admin/media', createAdminMediaRoutes(auth.authenticate, authRepository, origins, mediaService))
   app.use('/api/v1/admin/audit-logs', createAdminAuditRoutes(auth.authenticate, authRepository, auditClient))
+  app.use('/api/v1/admin', createBusinessRoutes(auth.authenticate, authRepository, origins, auditClient))
   app.use('/api/v1/admin', createAdminContentRouter(auth.authenticate, authRepository, origins, contentRepository))
   app.use(express.json({ limit: '100kb' }))
   app.use('/api/v1/health', healthRouter)

@@ -8,7 +8,10 @@ import { modules } from './content/content-fields'
 import type { ContentKind } from '../../services/admin-content-api'
 
 export type DashboardContext = ReturnType<typeof useDashboard>
-const operations = {media:'Media library',users:'User management','audit-logs':'Audit logs',password:'Change password'}
+const operations = {
+  media: 'Media library', users: 'User management', 'audit-logs': 'Audit logs', password: 'Change password',
+  business: 'Business dashboard', customers: 'Customers', inquiries: 'Inquiries', 'follow-ups': 'Follow-ups', suppliers: 'Suppliers',
+}
 
 export function AdminLayout() {
   const { state, logout } = useAuth()

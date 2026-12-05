@@ -106,3 +106,13 @@ The owner approved the exact SQL and dependency pins. The activation row persist
 Phase 04G kept the existing role and activation policies, session design, Prisma schema and dependency set. Account writes now enforce the media type already used by their frontend callers. The dashboard shares the existing secondary action style with a stronger enabled border. Database recovery used a rollback transaction in the dedicated recovery database.
 
 The focused continuation retained the existing fixes and kept the browser and performance harnesses in the ignored verification location. Populated fixtures used the authorized isolated database and disposable media directories. Development preservation was checked by comparing the original archive data stream with a read-only live snapshot. No dependency, schema or application changes were needed.
+
+## Phase 05A proposal
+
+The initial Phase 05A proposal extended the existing Customer, Inquiry and Supplier models while preserving operational and financial links. It proposed shared OWNER and ADMIN access with separate OWNER lifecycle and approval actions and excluded EDITOR from business data. The schema, business rules and permission policy required owner approval at that checkpoint. The owner subsequently approved the revised migration and business policy. No dependencies were added. [Architecture](PHASE_05_ARCHITECTURE.md) · [Permission matrix](BUSINESS_PERMISSION_MATRIX.md)
+
+The owner conditionally approved the business policies, with a 0–5 evaluation scale and no unapproved availability freshness threshold. The initial rehearsal used SQL that could not support zero. The revised candidate uses 0–5 and explicit transaction boundaries.
+
+The owner approved the revised bytes and exclusively authorized the named isolated recovery target. The backup and rollback restore passed while SHARE locks prevented writes to the original development tables. Deployment requires the existing backend and direct database writers to be paused through the final matching precheck and post-migration verification.
+
+Phase 05 deployed the approved migration under the confirmed writer-free window. Business writes require the verified live local isolated database identity and PRELAUNCH. Business modules share the existing session, Origin, CSRF, validation and audit stack. Rate confirmation locks the supplier record and uses a serializable transaction. The frontend loads the business workspace separately from the public entry.

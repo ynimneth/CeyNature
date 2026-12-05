@@ -750,4 +750,138 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
     }
   })
 
+  it('enforces business boundaries and preserves CRM, supplier and rate history', async () => {
+    const root = '/api/v1/admin'
+    const safeApp = createApp(repository, origins, true, undefined, undefined, undefined, undefined, undefined, () => db)
+    const adminEmail = randomBytes(6).toString('hex') + '@example.test'
+    await db.user.create({ data: { name: 'Synthetic business admin', email: adminEmail, passwordHash: await hashPassword(password), role: 'ADMIN' } })
+    async function signIn(email: string) {
+      const response = await request(safeApp).post(prefix + 'login').set('Origin', origin)
+        .set('X-Auth-Intent', 'login').send({ email, password }).expect(200)
+      const cookie = getCookie(response.headers).split(';')[0]
+      const csrf = (await request(safeApp).get(prefix + 'csrf').set('Cookie', cookie).expect(200)).body.data.token as string
+      const get = (path: string) => request(safeApp).get(root + path).set('Cookie', cookie)
+      const send = (method: 'post' | 'patch', path: string, body: object) => request(safeApp)[method](root + path)
+        .set('Cookie', cookie).set('Origin', origin).set('X-CSRF-Token', csrf).send(body)
+      return { cookie, get, send, id: response.body.data.id as string }
+    }
+
+    const owner = await signIn(ownerEmail)
+    const admin = await signIn(adminEmail)
+    const editor = await signIn(editorEmail)
+    const customers: string[] = []
+    const suppliers: string[] = []
+    const customerData = { firstName: 'Synthetic', lastName: 'CRM', phone: '+12025550123' }
+    const inquiryData = { source: 'PHONE', receivedAt: '2026-12-04T10:00:00+05:30', adults: 2, children: 1, currency: 'USD', budgetMin: '10.10', budgetMax: '99.99' }
+    async function createCustomer() {
+      const { body } = await admin.send('post', '/customers', customerData).expect(201)
+      customers.push(body.data.id)
+      return body.data
+    }
+    try {
+      await request(safeApp).get(root + '/customers').expect('Cache-Control', 'private, no-store').expect(401)
+      await request(safeApp).post('/api/v1/inquiries').send(inquiryData).expect(404)
+      await request(safeApp).get('/api/v1/suppliers').expect(404)
+      for (const path of ['/customers', '/inquiries', '/follow-ups', '/suppliers', '/business/dashboard', '/business/options?kind=customers']) {
+        await editor.get(path).expect(403)
+      }
+      await editor.send('post', '/customers', customerData).expect(403)
+      await request(safeApp).post(root + '/customers').set('Cookie', admin.cookie).set('Origin', origin).send(customerData).expect(403)
+      await admin.send('post', '/customers', { ...customerData, actorId: editor.id }).expect(400)
+      const customer = await createCustomer()
+      const other = await createCustomer()
+      expect(other.duplicateWarning).toBe(true)
+      expect((await admin.get('/customers?limit=1').expect(200)).body.data[0]).not.toHaveProperty('phone')
+      const customerPath = '/customers/' + customer.id
+      await admin.send('post', customerPath + '/archive', { version: customer.updatedAt }).expect(403)
+      await admin.send('patch', customerPath, { ...customerData, version: '2025-01-01T00:00:00.000Z' }).expect(409)
+      const inquiry = (await admin.send('post', '/inquiries', { ...inquiryData, customerId: customer.id, assignedToId: admin.id }).expect(201)).body.data
+      expect(inquiry).toMatchObject({ travellers: 3, budgetMin: '10.1', budgetMax: '99.99', status: 'NEW' })
+      const inquiryPath = '/inquiries/' + inquiry.id
+      await admin.send('post', inquiryPath + '/status', { status: 'CONFIRMED', version: inquiry.updatedAt }).expect(400)
+      await admin.send('post', inquiryPath + '/status', { status: 'READY_FOR_QUOTATION', version: inquiry.updatedAt }).expect(409)
+      await admin.send('post', inquiryPath + '/assign', { assignedToId: editor.id, version: inquiry.updatedAt }).expect(400)
+      const contacted = (await admin.send('post', inquiryPath + '/status', { status: 'CONTACTED', version: inquiry.updatedAt }).expect(200)).body.data
+      await admin.send('post', inquiryPath + '/status', { status: 'CANCELLED', version: contacted.updatedAt }).expect(400)
+      const closed = (await admin.send('post', inquiryPath + '/status', { status: 'CLOSED_LOST', reason: 'Synthetic closure', version: contacted.updatedAt }).expect(200)).body.data
+      await admin.send('post', inquiryPath + '/status', { status: 'REQUIREMENTS_GATHERING', reason: 'Synthetic reopening', version: closed.updatedAt }).expect(403)
+      await owner.send('post', inquiryPath + '/status', { status: 'REQUIREMENTS_GATHERING', reason: 'Synthetic reopening', version: closed.updatedAt }).expect(200)
+      expect((await owner.get(inquiryPath + '/history').expect(200)).body.meta.total).toBe(3)
+
+      const communication = { inquiryId: inquiry.id, channel: 'PHONE', direction: 'INBOUND', occurredAt: inquiryData.receivedAt, subject: 'Synthetic call', summary: 'Synthetic notes' }
+      await admin.send('post', '/customers/' + other.id + '/communications', communication).expect(400)
+      await admin.send('post', customerPath + '/communications', communication).expect(201)
+      expect((await admin.get(customerPath + '/communications').expect(200)).body.meta.total).toBe(1)
+      const task = (await admin.send('post', '/follow-ups', { customerId: customer.id, inquiryId: inquiry.id, assignedToId: admin.id, title: 'Synthetic follow-up', dueAt: inquiryData.receivedAt }).expect(201)).body.data
+      await admin.send('post', '/follow-ups/' + task.id + '/complete', { version: task.updatedAt }).expect(200)
+      await admin.send('post', '/follow-ups/' + task.id + '/cancel', { version: task.updatedAt }).expect(409)
+      const archived = (await owner.send('post', customerPath + '/archive', { version: customer.updatedAt }).expect(200)).body.data
+      await admin.send('post', '/inquiries', { ...inquiryData, customerId: customer.id }).expect(409)
+      await owner.send('post', customerPath + '/restore', { version: archived.updatedAt }).expect(200)
+
+      const supplier = (await admin.send('post', '/suppliers', { businessName: 'Synthetic supplier', category: 'HOTEL' }).expect(201)).body.data
+      suppliers.push(supplier.id)
+      const sp = '/suppliers/' + supplier.id
+      const service = (await admin.send('post', sp + '/services', { name: 'Synthetic service' }).expect(201)).body.data
+      await admin.send('post', sp + '/contacts', { name: 'Synthetic contact', primary: true }).expect(201)
+      await admin.send('post', sp + '/contacts', { name: 'Second primary', primary: true }).expect(409)
+      const rateData = { serviceId: service.id, name: 'Synthetic rate', rateType: 'Rate fixture', currency: 'LKR', amount: '100.25', unit: 'PER_ROOM_PER_NIGHT', validFrom: '2026-12-20', validUntil: '2026-12-31' }
+      const draft = (await admin.send('post', sp + '/rates', rateData).expect(201)).body.data
+      const active = (await admin.send('post', sp + '/rates/' + draft.id + '/activate', { version: draft.updatedAt }).expect(200)).body.data
+      expect(active.amount).toBe('100.25')
+      const overlap = (await admin.send('post', sp + '/rates', { ...rateData, name: 'Synthetic overlap' }).expect(201)).body.data
+      await admin.send('post', sp + '/rates/' + overlap.id + '/activate', { version: overlap.updatedAt }).expect(409)
+      const revision = (await admin.send('patch', sp + '/rates/' + active.id, { ...rateData, amount: '120.25', version: active.updatedAt }).expect(200)).body.data
+      expect(revision.previousRateId).toBe(active.id)
+      await admin.send('post', sp + '/rates/' + revision.id + '/activate', { version: revision.updatedAt }).expect(200)
+      expect((await admin.get(sp + '/rates').expect(200)).body.data.find((row: { id: string }) => row.id === active.id))
+        .toMatchObject({ amount: '100.25', lifecycle: 'SUPERSEDED' })
+      const nextWindow = { ...rateData, validFrom: '2027-01-01', validUntil: '2027-01-15' }
+      const raceA = (await admin.send('post', sp + '/rates', { ...nextWindow, name: 'Synthetic race A' }).expect(201)).body.data
+      const raceB = (await admin.send('post', sp + '/rates', { ...nextWindow, name: 'Synthetic race B' }).expect(201)).body.data
+      const race = await Promise.all([raceA, raceB].map(row =>
+        admin.send('post', sp + '/rates/' + row.id + '/activate', { version: row.updatedAt })))
+      expect(race.map(response => response.status).sort()).toEqual([200, 409])
+      await admin.send('post', sp + '/availability', { serviceId: service.id, startDate: '2026-12-20', endDate: '2026-12-31',
+        status: 'UNKNOWN', source: 'Synthetic observation', checkedAt: '2026-01-01T12:00:00Z' }).expect(201)
+      const evaluation = { safetyLegal: 0, quality: 5, price: 5, reliability: 5, communication: 5 }
+      expect((await admin.send('post', sp + '/evaluations', evaluation).expect(201)).body.data.weightedScore).toBe(70)
+      expect((await admin.send('post', sp + '/evaluations', { ...evaluation, safetyLegal: null }).expect(201)).body.data.weightedScore).toBeNull()
+      const verification = { version: supplier.updatedAt, evidenceSummary: 'Synthetic review', registrationAssessment: 'SATISFIED',
+        insuranceAssessment: 'SATISFIED', safetyAssessment: 'SATISFIED', decision: 'VERIFIED' }
+      await admin.send('post', sp + '/verifications/decision', verification).expect(403)
+      await owner.send('post', sp + '/verifications/decision', { ...verification, safetyAssessment: 'UNKNOWN' }).expect(400)
+      await owner.send('post', sp + '/verifications/decision', verification).expect(201)
+      const verified = (await admin.get(sp).expect(200)).body.data
+      expect(verified.planningEligibility).toBe('ELIGIBLE_FOR_PLANNING')
+      await admin.send('post', sp + '/suspend', { version: verified.updatedAt }).expect(403)
+      const suspended = (await owner.send('post', sp + '/suspend', { version: verified.updatedAt }).expect(200)).body.data
+      expect(suspended.planningEligibility).toBe('SUSPENDED')
+      const restored = (await owner.send('post', sp + '/restore', { version: suspended.updatedAt }).expect(200)).body.data
+      expect(restored.planningEligibility).toBe('REQUIRES_VERIFICATION')
+      expect((await admin.get('/business/dashboard').expect(200)).body.data).toMatchObject({ prelaunch: true })
+      await admin.get('/audit-logs').expect(403)
+      expect((await owner.get('/audit-logs?action=CRM_INQUIRY_STATUS').expect(200)).body.meta.total).toBe(3)
+    } finally {
+      const supplierId = { in: suppliers }
+      const customerId = { in: customers }
+      const inquiry = { customerId }
+      await db.$transaction([
+        db.supplierAvailability.deleteMany({ where: { supplierId } }),
+        db.supplierEvaluation.deleteMany({ where: { supplierId } }),
+        db.supplierVerification.deleteMany({ where: { supplierId } }),
+        db.supplierRate.deleteMany({ where: { supplierId, previousRateId: { not: null } } }),
+        db.supplierRate.deleteMany({ where: { supplierId } }),
+        db.supplierContact.deleteMany({ where: { supplierId } }),
+        db.supplierService.deleteMany({ where: { supplierId } }),
+        db.supplier.deleteMany({ where: { id: supplierId } }),
+        db.customerCommunication.deleteMany({ where: { customerId } }),
+        db.followUpTask.deleteMany({ where: { customerId } }),
+        db.inquiryStatusHistory.deleteMany({ where: { inquiry } }),
+        db.inquiry.deleteMany({ where: { customerId } }),
+        db.customer.deleteMany({ where: { id: customerId } }),
+      ])
+    }
+  }, 15000)
+
 })

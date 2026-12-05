@@ -28,6 +28,10 @@ enum InquiryStatus {
   NEW
   CONTACTED
   AVAILABILITY_CHECK
+  REQUIREMENTS_GATHERING
+  READY_FOR_QUOTATION
+  ON_HOLD
+  CLOSED_LOST
   QUOTE_SENT
   AWAITING_DEPOSIT
   CONFIRMED
@@ -130,6 +134,8 @@ model Tour {
 }
 
 model Destination {
+  inquiryPreferences InquiryDestination[]
+  suppliers Supplier[]
   id                String            @id @default(uuid())
   slug              String            @unique
   name              String
@@ -153,6 +159,7 @@ model Destination {
 }
 
 model Experience {
+  inquiryPreferences InquiryExperience[]
   id                String            @id @default(uuid())
   slug              String            @unique
   title             String
@@ -213,6 +220,14 @@ model BlogPost {
 }
 
 model User {
+  assignedInquiries Inquiry[]
+  inquiryTransitions InquiryStatusHistory[]
+  recordedCommunications CustomerCommunication[]
+  assignedFollowUps FollowUpTask[] @relation("FollowUpAssignee")
+  completedFollowUps FollowUpTask[] @relation("FollowUpCompleter")
+  availabilityReports SupplierAvailability[]
+  supplierReviews SupplierVerification[]
+  supplierEvaluations SupplierEvaluation[]
   id           String        @id @default(uuid())
   name         String
   email        String        @unique
@@ -243,10 +258,21 @@ model Session {
 }
 
 model Customer {
+  crmStatus CustomerLifecycle @default(ACTIVE)
+  preferredLanguage String?
+  preferredChannel ContactChannel?
+  travelStyle String?
+  accommodationPreference String?
+  interests String[] @default([])
+  internalNotes String?
+  communications CustomerCommunication[]
+  followUps FollowUpTask[]
+  @@index([crmStatus, updatedAt, id])
+  @@index([phone])
   id                    String    @id @default(uuid())
   firstName             String
   lastName              String
-  email                 String
+  email                 String?
   phone                 String?
   country               String?
   communicationPreferences Json?
@@ -261,6 +287,29 @@ model Customer {
 }
 
 model Inquiry {
+  source InquirySource?
+  receivedAt DateTime? @db.Timestamptz(3)
+  assignedToId String?
+  assignedTo User? @relation(fields: [assignedToId], references: [id], onDelete: Restrict)
+  arrivalDate DateTime? @db.Date
+  departureDate DateTime? @db.Date
+  flexibleDates Boolean @default(false)
+  adults Int?
+  children Int?
+  travelStyle String?
+  transportPreference String?
+  budgetMin Decimal? @db.Decimal(14, 2)
+  budgetMax Decimal? @db.Decimal(14, 2)
+  priority BusinessPriority @default(NORMAL)
+  destinations InquiryDestination[]
+  experiences InquiryExperience[]
+  transitions InquiryStatusHistory[]
+  communications CustomerCommunication[]
+  followUps FollowUpTask[]
+  @@unique([id, customerId])
+  @@index([customerId, createdAt, id])
+  @@index([assignedToId, status, receivedAt, id])
+  @@index([source, receivedAt, id])
   id                       String        @id @default(uuid())
   reference                String        @unique
   customerId               String?
@@ -285,6 +334,23 @@ model Inquiry {
 }
 
 model Supplier {
+  lifecycle SupplierLifecycle @default(ACTIVE)
+  tradingName String?
+  serviceDescription String?
+  country String?
+  district String?
+  address String?
+  website String?
+  destinationId String?
+  destination Destination? @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  contacts SupplierContact[]
+  services SupplierService[]
+  rates SupplierRate[]
+  availability SupplierAvailability[]
+  verifications SupplierVerification[]
+  evaluations SupplierEvaluation[]
+  @@index([lifecycle, category, updatedAt, id])
+  @@index([destinationId])
   id                    String           @id @default(uuid())
   businessName          String
   category              SupplierCategory
@@ -490,4 +556,299 @@ model UserActivation {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+enum CustomerLifecycle {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum SupplierLifecycle {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum InquirySource {
+  WEBSITE
+  EMAIL
+  WHATSAPP
+  FACEBOOK
+  INSTAGRAM
+  REFERRAL
+  PHONE
+  OTHER
+}
+
+enum BusinessPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum ContactChannel {
+  EMAIL
+  PHONE
+  WHATSAPP
+  FACEBOOK
+  INSTAGRAM
+  IN_PERSON
+  OTHER
+}
+
+enum CommunicationDirection {
+  INBOUND
+  OUTBOUND
+  INTERNAL
+}
+
+enum FollowUpStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum RateLifecycle {
+  DRAFT
+  ACTIVE
+  SUPERSEDED
+  ARCHIVED
+}
+
+enum RateUnit {
+  PER_ROOM_PER_NIGHT
+  PER_PERSON
+  PER_PERSON_PER_NIGHT
+  PER_VEHICLE_PER_DAY
+  PER_VEHICLE_PER_TRIP
+  PER_KILOMETER
+  PER_GUIDE_PER_DAY
+  PER_ACTIVITY
+  PER_GROUP
+  FLAT_RATE
+}
+
+enum AvailabilityStatus {
+  UNKNOWN
+  AVAILABLE
+  LIMITED
+  UNAVAILABLE
+  ON_REQUEST
+}
+
+model InquiryDestination {
+  inquiryId String
+  destinationId String
+  inquiry Inquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  @@id([inquiryId, destinationId])
+  @@index([destinationId])
+}
+
+model InquiryExperience {
+  inquiryId String
+  experienceId String
+  inquiry Inquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  experience Experience @relation(fields: [experienceId], references: [id], onDelete: Restrict)
+  @@id([inquiryId, experienceId])
+  @@index([experienceId])
+}
+
+model InquiryStatusHistory {
+  id String @id @default(uuid())
+  inquiryId String
+  actorId String
+  fromStatus InquiryStatus
+  toStatus InquiryStatus
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  inquiry Inquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([inquiryId, createdAt, id])
+  @@index([actorId])
+}
+
+model CustomerCommunication {
+  id String @id @default(uuid())
+  customerId String
+  inquiryId String?
+  recordedById String
+  channel ContactChannel
+  direction CommunicationDirection
+  occurredAt DateTime @db.Timestamptz(3)
+  subject String
+  summary String
+  correctionOfId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  inquiry Inquiry? @relation(fields: [inquiryId, customerId], references: [id, customerId], onDelete: Restrict)
+  recordedBy User @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  correctionOf CustomerCommunication? @relation("CommunicationCorrection", fields: [correctionOfId, customerId], references: [id, customerId], onDelete: Restrict)
+  corrections CustomerCommunication[] @relation("CommunicationCorrection")
+  @@unique([id, customerId])
+  @@index([customerId, occurredAt, id])
+  @@index([inquiryId, customerId])
+  @@index([recordedById])
+}
+
+model FollowUpTask {
+  id String @id @default(uuid())
+  customerId String
+  inquiryId String?
+  assignedToId String
+  completedById String?
+  title String
+  description String?
+  dueAt DateTime @db.Timestamptz(3)
+  priority BusinessPriority @default(NORMAL)
+  status FollowUpStatus @default(PENDING)
+  completedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  inquiry Inquiry? @relation(fields: [inquiryId, customerId], references: [id, customerId], onDelete: Restrict)
+  assignedTo User @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  completedBy User? @relation("FollowUpCompleter", fields: [completedById], references: [id], onDelete: Restrict)
+  @@index([assignedToId, status, dueAt, id])
+  @@index([status, dueAt, id])
+  @@index([customerId, dueAt, id])
+  @@index([inquiryId, customerId])
+  @@index([completedById])
+}
+
+model SupplierContact {
+  id String @id @default(uuid())
+  supplierId String
+  name String
+  position String?
+  email String?
+  phone String?
+  channel ContactChannel?
+  primary Boolean @default(false)
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  @@index([supplierId, active, name, id])
+}
+
+model SupplierService {
+  id String @id @default(uuid())
+  supplierId String
+  name String
+  description String?
+  serviceArea String?
+  languages String[] @default([])
+  capacity Int?
+  occupancy Int?
+  minimumAge Int?
+  mealPlan String?
+  vehicleCategory String?
+  luggageCapacity Int?
+  airConditioning Boolean?
+  durationMinutes Int?
+  noticeHours Int?
+  safetyNotes String?
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  rates SupplierRate[]
+  availability SupplierAvailability[]
+  @@unique([id, supplierId])
+  @@index([supplierId, active, name, id])
+}
+
+model SupplierRate {
+  id String @id @default(uuid())
+  supplierId String
+  serviceId String?
+  previousRateId String?
+  name String
+  rateType String
+  currency String @db.Char(3)
+  amount Decimal @db.Decimal(14, 2)
+  unit RateUnit
+  lifecycle RateLifecycle @default(DRAFT)
+  validFrom DateTime @db.Date
+  validUntil DateTime? @db.Date
+  minimumQuantity Int?
+  occupancy Int?
+  taxTreatment String?
+  depositPercent Decimal? @db.Decimal(5, 2)
+  paymentTerms String?
+  cancellationTerms String?
+  inclusions String?
+  exclusions String?
+  sourceNotes String?
+  confirmedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  service SupplierService? @relation(fields: [serviceId, supplierId], references: [id, supplierId], onDelete: Restrict)
+  previousRate SupplierRate? @relation("RateRevision", fields: [previousRateId, supplierId], references: [id, supplierId], onDelete: Restrict)
+  revisions SupplierRate[] @relation("RateRevision")
+  @@unique([id, supplierId])
+  @@unique([previousRateId])
+  @@index([supplierId, lifecycle, validFrom, id])
+  @@index([serviceId, supplierId])
+}
+
+model SupplierAvailability {
+  id String @id @default(uuid())
+  supplierId String
+  serviceId String?
+  recordedById String
+  startDate DateTime @db.Date
+  endDate DateTime @db.Date
+  status AvailabilityStatus
+  quantity Int?
+  source String
+  checkedAt DateTime @db.Timestamptz(3)
+  notes String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  service SupplierService? @relation(fields: [serviceId, supplierId], references: [id, supplierId], onDelete: Restrict)
+  recordedBy User @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  @@index([supplierId, startDate, endDate, id])
+  @@index([serviceId, supplierId])
+  @@index([recordedById])
+}
+
+model SupplierVerification {
+  id String @id @default(uuid())
+  supplierId String
+  reviewerId String
+  decision VerificationStatus
+  evidenceSummary String
+  registrationAssessment String?
+  insuranceAssessment String?
+  safetyAssessment String?
+  reason String?
+  expiresOn DateTime? @db.Date
+  reviewedAt DateTime @default(now()) @db.Timestamptz(3)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  reviewer User @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  @@index([supplierId, reviewedAt, id])
+  @@index([reviewerId])
+}
+
+model SupplierEvaluation {
+  id String @id @default(uuid())
+  supplierId String
+  evaluatorId String
+  safetyLegal Int?
+  quality Int?
+  price Int?
+  reliability Int?
+  communication Int?
+  notes String?
+  evaluatedAt DateTime @default(now()) @db.Timestamptz(3)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  evaluator User @relation(fields: [evaluatorId], references: [id], onDelete: Restrict)
+  @@index([supplierId, evaluatedAt, id])
+  @@index([evaluatorId])
 }

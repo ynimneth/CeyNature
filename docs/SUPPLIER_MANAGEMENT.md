@@ -1,0 +1,9 @@
+# Supplier operations
+
+OWNER and ADMIN share supplier profiles, contacts, service details, rate history, availability observations, evidence and evaluation history. Lists have bounded pagination and filters for lifecycle, category, verification, service, language, active rate currency and date, and recorded availability. The supplier permission matrix also applies to direct API requests. [Permission matrix](BUSINESS_PERMISSION_MATRIX.md)
+
+Only OWNER can approve or reject verification or change supplier lifecycle. Evidence and decisions retain actor and timestamp. Derived planning eligibility requires an active supplier and service, a current approved review and resolved applicable evidence. Moving the supplier to a different verification scope or restoring it requires review. An evaluation score cannot satisfy verification requirements.
+
+Rates use decimal strings on the API, explicit currency and charging unit, inclusive date windows, and optional quantities or terms. Drafts can be edited. Revising an active rate creates a draft successor. Confirming the successor supersedes the predecessor and checks overlapping active dates in the same supplier, service, currency, unit, rate type and occupancy scope. The workspace distinguishes unconfirmed, future, within-validity, expired and historical rates. A within-validity rate is an internal planning reference. No rate calculates or generates a quotation.
+
+Availability records show the reported status, observation dates, source and last checked time. Staff must interpret these dated observations before planning. No operational freshness threshold or guaranteed availability is applied. Evaluations retain complete and incomplete reviews. A criterion of zero contributes zero, while an unknown criterion suppresses the weighted result. [Evaluation weights](PHASE_05_ARCHITECTURE.md)

@@ -58,3 +58,20 @@ Phase 04F adds protected media listing, upload, image delivery and draft cover l
 ## Phase 04G
 
 Phase 04G requires `application/json` for activation, password change, administrative reauthentication and user write requests. Unsupported media types return 415 after applicable access guards. See the [complete permissions matrix](ADMIN_PERMISSION_MATRIX.md).
+
+## Phase 05 protected business API
+
+The following routes are served below `/api/v1/admin`. Collections return the existing paginated envelope. `page` and `limit` are bounded, with a maximum limit of 50. Writes require JSON, an authorized role, a trusted Origin and a session-bound CSRF token. A mismatched record version returns 409. The PRELAUNCH write gate compares the live database identity with the authorized isolated synthetic target.
+
+| Paths | Operations |
+|---|---|
+| `/customers`, `/customers/:id` | List, create, view, edit. Record-specific POST `archive` and `restore` are OWNER-only. |
+| `/customers/:id/communications` | Paginated history with optional inquiry filter, and append a manual record or correction. |
+| `/inquiries`, `/inquiries/:id` | List, create, view, edit. Record-specific `assign`, `status` and `history` operations. |
+| `/follow-ups`, `/follow-ups/:id` | List, create, view, edit and change status using `status`, `complete`, or `cancel`. |
+| `/suppliers`, `/suppliers/:id` | List, create, view, edit. OWNER lifecycle operations use `archive`, `restore`, `suspend` and `deactivate`. |
+| `/suppliers/:id/{contacts,services,rates}` | List, create, edit contacts/services and edit or revise rates. Rate actions use `/:childId/activate` or `/:childId/archive`. |
+| `/suppliers/:id/{availability,verifications,evaluations}` | List and append dated observations, evidence or evaluations. OWNER decisions use `/verifications/decision`. |
+| `/business/{options,dashboard}` | Bounded option search and protected aggregate reads. |
+
+Amounts are decimal strings, business dates use YYYY-MM-DD, and timestamps include offsets. Detail responses use explicit projections. There are no public business routes, permanent delete endpoints, outbound messaging actions, or commercial operations. [Business permissions](BUSINESS_PERMISSION_MATRIX.md)
