@@ -176,7 +176,7 @@ export function CredentialsPage({mode}:{mode:'activation'|'password'}){
   }catch(failure){if(failure instanceof AuthApiError&&failure.status===401&&!activation)refresh();else setError(tourMessage(failure))}
   finally{setBusy(false)}
  }
- return <div className={activation?'mx-auto max-w-lg space-y-4 p-5':'mx-auto max-w-xl space-y-4'}>
+ return <div className={activation?'workspace activation mx-auto max-w-lg space-y-4 p-5':'mx-auto max-w-xl space-y-4'}>
   <OperationsTitle title={activation?'Set up your admin account':'Change password'}/>
   {error&&<RequestError message={error}/>}
   {message?<p role="status">{message} <Link to="/admin/login" className="underline">Admin sign-in</Link></p>:

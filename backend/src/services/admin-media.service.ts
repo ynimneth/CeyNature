@@ -1,4 +1,5 @@
 import { constants } from 'node:fs'
+import { checkVolume } from '../config/volume.ts'
 import { lstat, mkdir, open, realpath, readdir, unlink, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -68,11 +69,12 @@ export function createMediaService(client=getPrismaClient, directory=env.MEDIA_S
     throw new Error('Media storage must be outside the project or under the private media directory.')
   }
   async function checkRoot(){
+    checkVolume()
     const chain:string[]=[]
     for(let dir=root;dirname(dir)!==dir;dir=dirname(dir)) chain.unshift(dir)
     for(const dir of chain){
       const info=await lstat(dir).catch(async(error:NodeJS.ErrnoException)=>{
-        if(error.code!=='ENOENT')throw error
+        if(env.proxies.length || error.code!=='ENOENT')throw error
         await mkdir(dir,{mode:0o700}).catch((failure:NodeJS.ErrnoException)=>{
           if(failure.code!=='EEXIST')throw failure
         })

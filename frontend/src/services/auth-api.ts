@@ -1,8 +1,8 @@
 export type AdminRole = 'OWNER' | 'ADMIN' | 'EDITOR'
 export type AdminUser = { id: string; name: string; email: string; role: AdminRole }
-export const adminApiBase = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV
-  ? `http://${window.location.hostname}:4000/api/v1`
-  : '/api/v1')
+export const adminApiBase = import.meta.env.PROD
+  ? '/api/v1'
+  : import.meta.env.VITE_API_BASE_URL ?? `http://${window.location.hostname}:4000/api/v1`
 
 export class AuthApiError extends Error {
   readonly status: number

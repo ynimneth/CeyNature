@@ -7,5 +7,7 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
   root: path.join(projectRoot, 'frontend'),
+  publicDir: false,
+  build: { manifest: true, sourcemap: false },
   plugins: [react()],
 })

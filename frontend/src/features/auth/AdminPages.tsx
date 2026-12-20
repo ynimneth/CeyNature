@@ -1,7 +1,8 @@
+import { Landscape } from '../../components/ui'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
-import logo from '../../assets/brand/ceynature-monochrome-logo.png'
+import logo from '../../assets/brand/ceynature-primary-logo.png'
 import { AuthApiError, type AdminRole } from '../../services/auth-api'
 import { useAuth } from './AuthContext'
 import { adminAccess } from './admin-access'
@@ -11,10 +12,17 @@ const control = 'form-control ' + focus
 const button = 'min-h-12 w-full bg-forest px-5 text-sm font-semibold text-ivory hover:bg-forest/90 disabled:cursor-wait disabled:opacity-70 ' + focus
 
 function AdminPanel({ children }: { children: ReactNode }) {
-  return <main className="grid min-h-screen place-items-center border-t-4 border-gold bg-ivory px-4 py-8 text-forest sm:px-8">
-    <section className="w-full max-w-md border border-forest/20 bg-white p-6 shadow-sm sm:p-10" aria-labelledby="admin-heading">
-      <img src={logo} alt="Ceynature Tours" className="mb-7 h-14 max-w-full object-contain object-left" />
-      <h1 id="admin-heading" className="mb-7 font-display text-4xl">Admin Portal</h1>
+  return <main className="access-screen min-h-screen bg-ivory text-forest">
+    <div className="access-art" aria-hidden="true">
+      <Landscape />
+      <div><p className="eyebrow">Sri Lanka Private Journeys</p>
+        <p className="font-display">Breathe Deep.<br /><em>Discover Sri Lanka.</em></p>
+        <small>Illustrated landscape</small>
+      </div>
+    </div>
+    <section className="w-full max-w-md p-6 sm:p-10" aria-labelledby="admin-heading">
+      <img width={810} height={458} src={logo} alt="Ceynature Tours" className="mb-5 h-24 w-auto max-w-full object-contain object-left" />
+      <h1 id="admin-heading" className="mb-7 text-3xl font-semibold tracking-tight">Admin Portal</h1>
       {children}
     </section>
   </main>

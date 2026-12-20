@@ -4,59 +4,38 @@ import type { PublicListQuery } from '../validators/public-content.validators.ts
 
 const tourSelect = {
   id: true, code: true, slug: true, title: true, shortDescription: true, detailedDescription: true,
-  durationDays: true, durationNights: true, category: true, travelStyle: true, coverImage: true,
-  galleryImages: true, highlights: true, inclusions: true, exclusions: true, featured: true, publicationStatus: true,
-  itineraryDays: { orderBy: { sortOrder: 'asc' }, select: { dayNumber: true, title: true, description: true, activities: true, illustrativeAccommodation: true, destination: { select: { id: true, name: true, slug: true } } } },
+  durationDays: true, durationNights: true, category: true, travelStyle: true,
+  highlights: true, inclusions: true, exclusions: true, featured: true, publicationStatus: true,
+  itineraryDays: { orderBy: { sortOrder: 'asc' }, select: { dayNumber: true, title: true, description: true, activities: true, illustrativeAccommodation: true, destination: { select: { name: true, slug: true } } } },
 } satisfies Prisma.TourSelect
 
 const destinationSelect = {
   id: true, slug: true, name: true, region: true, shortDescription: true, detailedDescription: true,
-  attractions: true, travelSeason: true, imageReferences: true, publicationStatus: true,
+  attractions: true, travelSeason: true, publicationStatus: true,
 } satisfies Prisma.DestinationSelect
 
 const experienceSelect = {
   id: true, slug: true, title: true, category: true, shortDescription: true, detailedDescription: true,
-  imageReferences: true, publicationStatus: true,
+  publicationStatus: true,
 } satisfies Prisma.ExperienceSelect
 
 const blogSelect = {
-  id: true, slug: true, title: true, excerpt: true, content: true, coverImage: true, category: true,
+  id: true, slug: true, title: true, excerpt: true, content: true, category: true,
   seoTitle: true, seoDescription: true, publishedAt: true, publicationStatus: true,
 } satisfies Prisma.BlogPostSelect
 
-const visibility = (alias: 't' | 'd', entity: string, event: string) => {
-  const row = Prisma.raw(alias)
-  const published = Prisma.sql`${row}."publicationStatus" = 'PUBLISHED'`
-  if (process.env.PRELAUNCH_MODE === 'false') return published
-  return Prisma.sql`(${published} OR (${row}."publicationStatus" = 'DRAFT' AND NOT EXISTS (
-    SELECT 1 FROM "AuditLog" a WHERE a."entityType" = ${entity}
-      AND a."entityId" = ${row}.id AND a.action = ${event}
-  )))`
-}
-
-const tourVisibility = () => visibility('t', 'Tour', 'TOUR_CREATED')
-const destinationVisibility = () => visibility('d', 'Destination', 'DESTINATION_CREATED')
-
-async function withoutPrivateDestinations<T extends {
-  itineraryDays: { destination: { id: string; name: string; slug: string } | null }[]
-}>(tx: Prisma.TransactionClient, tours: T[]) {
-  const ids = [...new Set(tours.flatMap(tour => tour.itineraryDays.flatMap(day => day.destination ? [day.destination.id] : [])))]
-  const visible = new Set(ids.length ? (await tx.$queryRaw<{ id: string }[]>`
-    SELECT d.id FROM "Destination" d WHERE d.id IN (${Prisma.join(ids)}) AND ${destinationVisibility()}
-  `).map(row => row.id) : [])
-  return tours.map(tour => ({
-    ...tour,
-    itineraryDays: tour.itineraryDays.map(day => ({
-      ...day,
-      destination: day.destination && visible.has(day.destination.id)
-        ? { name: day.destination.name, slug: day.destination.slug } : null,
-    })),
-  }))
-}
-
+// Publication is explicit in every mode. Exclude the entire itinerary when a
+// linked destination is private, including its prose, counts and search hits.
+const published = Prisma.sql`t."publicationStatus" = 'PUBLISHED'`
+const tourVisibility = Prisma.sql`${published} AND NOT EXISTS (
+  SELECT 1 FROM "ItineraryDay" day
+  LEFT JOIN "Destination" dest ON dest.id = day."destinationId"
+  WHERE day."tourId" = t.id AND day."destinationId" IS NOT NULL
+    AND dest."publicationStatus" IS DISTINCT FROM 'PUBLISHED'
+)`
 
 export async function listTours(query: PublicListQuery) {
-  const clauses = [tourVisibility()]
+  const clauses = [tourVisibility]
   if (query.category) clauses.push(Prisma.sql`lower(t.category) = lower(${query.category})`)
   if (query.featured !== undefined) clauses.push(Prisma.sql`t.featured = ${query.featured}`)
   if (query.duration === 'short') clauses.push(Prisma.sql`t."durationDays" <= 7`)
@@ -64,7 +43,7 @@ export async function listTours(query: PublicListQuery) {
   if (query.duration === 'long') clauses.push(Prisma.sql`t."durationDays" > 10`)
   if (query.destination) clauses.push(Prisma.sql`EXISTS (
     SELECT 1 FROM "ItineraryDay" i JOIN "Destination" d ON d.id = i."destinationId"
-    WHERE i."tourId" = t.id AND ${destinationVisibility()} AND d.name ILIKE ${'%' + query.destination + '%'}
+    WHERE i."tourId" = t.id AND d."publicationStatus" = 'PUBLISHED' AND d.name ILIKE ${'%' + query.destination + '%'}
   )`)
   if (query.search) {
     const term = '%' + query.search + '%'
@@ -80,7 +59,7 @@ export async function listTours(query: PublicListQuery) {
     `
     const data = await tx.tour.findMany({ where: { id: { in: ids.map(row => row.id) } },
       select: tourSelect, orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }] })
-    return { data: await withoutPrivateDestinations(tx, data), total: Number(total) }
+    return { data, total: Number(total) }
   }, { isolationLevel: 'RepeatableRead' })
 }
 
@@ -88,19 +67,18 @@ export async function findTour(slug: string) {
   const db = getPrismaClient()
   return db.$transaction(async tx => {
     const [record] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT t.id FROM "Tour" t WHERE t.slug = ${slug} AND ${tourVisibility()}
+      SELECT t.id FROM "Tour" t WHERE t.slug = ${slug} AND ${tourVisibility}
     `
-    const tour = record ? await tx.tour.findUnique({ where: { id: record.id }, select: tourSelect }) : null
-    return tour ? (await withoutPrivateDestinations(tx, [tour]))[0] : null
+    return record ? await tx.tour.findUnique({ where: { id: record.id }, select: tourSelect }) : null
   }, { isolationLevel: 'RepeatableRead' })
 }
 
 const publicCatalog = {
-  destinations: { table: Prisma.sql`"Destination"`, entity: 'Destination', action: 'DESTINATION_CREATED',
+  destinations: { table: Prisma.sql`"Destination"`,
     search: Prisma.sql`t.name`, summary: Prisma.sql`t."shortDescription"`, category: Prisma.sql`t.region`, order: Prisma.sql`t.name ASC` },
-  experiences: { table: Prisma.sql`"Experience"`, entity: 'Experience', action: 'EXPERIENCE_CREATED',
+  experiences: { table: Prisma.sql`"Experience"`,
     search: Prisma.sql`t.title`, summary: Prisma.sql`t."shortDescription"`, category: Prisma.sql`t.category`, order: Prisma.sql`t.title ASC` },
-  journal: { table: Prisma.sql`"BlogPost"`, entity: 'BlogPost', action: 'JOURNAL_CREATED',
+  journal: { table: Prisma.sql`"BlogPost"`,
     search: Prisma.sql`t.title`, summary: Prisma.sql`t.excerpt`, category: Prisma.sql`t.category`,
     order: Prisma.sql`t."publishedAt" DESC, t."createdAt" DESC` },
 }
@@ -108,7 +86,7 @@ type Catalog = keyof typeof publicCatalog
 
 async function catalogList<T>(kind: Catalog, query: PublicListQuery, read: (tx: Prisma.TransactionClient, ids: string[]) => Promise<T[]>) {
   const config = publicCatalog[kind]
-  const clauses = [visibility('t', config.entity, config.action)]
+  const clauses = [published]
   if (query.category) clauses.push(Prisma.sql`${config.category} ILIKE ${'%' + query.category + '%'}`)
   if (query.search) {
     const term = '%' + query.search + '%'
@@ -131,7 +109,7 @@ async function catalogDetail<T>(kind: Catalog, slug: string, read: (tx: Prisma.T
   const config = publicCatalog[kind]
   return getPrismaClient().$transaction(async tx => {
     const [row] = await tx.$queryRaw<{ id: string }[]>`
-      SELECT t.id FROM ${config.table} t WHERE t.slug = ${slug} AND ${visibility('t', config.entity, config.action)}
+      SELECT t.id FROM ${config.table} t WHERE t.slug = ${slug} AND ${published}
     `
     return row ? read(tx, row.id) : null
   }, { isolationLevel: 'RepeatableRead' })

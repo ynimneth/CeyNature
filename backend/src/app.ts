@@ -1,7 +1,13 @@
+import { requireAuthentication, requirePermission, requireSessionCsrf, requireTrustedOrigin } from './middleware/auth.middleware.ts'
+import { handle } from './controllers/admin-tour.controller.ts'
+import { decision, changePublication } from './services/publication.ts'
+import { sendSuccess } from './utils/api-response.ts'
 import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
-import { localHttp, trustedOrigins } from './config/env.ts'
+import { env, localHttp, trustedOrigins } from './config/env.ts'
+import { productionFrontend } from './production-frontend.ts'
+import { applyPreviewSecurity } from './middleware/production-security.ts'
 import { healthRouter } from './routes/health.routes.ts'
 import { publicContentRouter } from './routes/public-content.routes.ts'
 import { apiErrorHandler, notFoundHandler } from './middleware/api-error.middleware.ts'
@@ -26,15 +32,28 @@ export function createApp(authRepository = createAuthRepository(), origins = tru
   dashboardRepository = createDashboardRepository(), tourRepository = createAdminTourRepository(), contentRepository = createContentRepository,
   accountService = createAdminAccountService(), mediaService = createMediaService(), auditClient = getPrismaClient) {
   const app = express()
-  const auth = createAuthController(authRepository, allowLocalHttp)
+  const production = env.NODE_ENV === 'production'
+  const auth = createAuthController(authRepository, !production && allowLocalHttp)
   app.disable('x-powered-by')
-  app.use(helmet())
-  app.use(cors({
-    origin: (origin, callback) => callback(null, Boolean(origin && origins.has(origin))),
-    credentials: true,
-    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT'],
-    allowedHeaders: ['Content-Type', 'X-Auth-Intent', 'X-CSRF-Token', 'X-Admin-Reauthentication'],
-  }))
+  if (production) {
+    origins = new Set([env.FRONTEND_ORIGIN])
+    applyPreviewSecurity(app, env.PORT, env.FRONTEND_ORIGIN, env.proxies)
+  } else {
+    app.use(helmet())
+    app.use(cors({
+      origin: (origin, callback) => callback(null, Boolean(origin && origins.has(origin))),
+      credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT'],
+      allowedHeaders: ['Content-Type', 'X-Auth-Intent', 'X-CSRF-Token', 'X-Admin-Reauthentication'],
+    }))
+  }
+  if (env.proxies.length) {
+    app.post('/api/v1/admin/publication', requireAuthentication(auth.authenticate),
+      requirePermission('publishContent', authRepository), requireTrustedOrigin(origins), requireSessionCsrf,
+      express.json({ limit: '2kb' }), handle(async (req, res) => {
+        sendSuccess(res, await changePublication(decision.parse(req.body), req.auth!.user.id))
+      }))
+  }
   app.use('/api/v1', createAdminAccountRoutes(auth.authenticate, authRepository, origins, accountService))
   app.use('/api/v1/auth', (_request, response, next) => {
     response.set('Cache-Control', 'no-store')
@@ -49,6 +68,10 @@ export function createApp(authRepository = createAuthRepository(), origins = tru
   app.use(express.json({ limit: '100kb' }))
   app.use('/api/v1/health', healthRouter)
   app.use('/api/v1', publicContentRouter)
+  if (env.NODE_ENV === 'production') {
+    app.use('/api', notFoundHandler)
+    app.use(productionFrontend())
+  }
   app.use(notFoundHandler)
   app.use(apiErrorHandler)
   return app

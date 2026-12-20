@@ -55,7 +55,7 @@ export function AdminLayout() {
     setDrawerOpen(true)
   }
 
-  return <div className="min-h-screen bg-ivory text-forest lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+  return <div className="workspace min-h-screen bg-ivory text-forest lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
     <title>{section + ' | Ceynature Tours Admin'}</title>
     <a className="skip-link" href="#admin-main">Skip to admin content</a>
     <aside className="hidden bg-forest text-ivory lg:block">
@@ -73,7 +73,7 @@ export function AdminLayout() {
       <AdminSidebar role={user.role} onNavigate={() => dialog.current?.close()} />
     </dialog>
 
-    <div className="min-w-0">
+    <div className="workspace-body min-w-0">
       <header className="border-b border-forest/15 bg-white px-3 sm:px-6">
         <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 py-2">
           <button type="button" ref={trigger} onClick={openDrawer} aria-label="Open navigation"
@@ -87,6 +87,7 @@ export function AdminLayout() {
           </span>
           <details className="group relative min-w-0">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded px-2 text-sm hover:bg-forest/5 [&::-webkit-details-marker]:hidden">
+              <span className="avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
               <div className="min-w-0">
                 <span className="block max-w-[8rem] truncate font-semibold sm:max-w-[12rem]">{user.name}</span>
                 <span className="block text-xs text-forest/75">{user.role}</span>
@@ -94,6 +95,7 @@ export function AdminLayout() {
               <ChevronDown aria-hidden="true" size={16} className="shrink-0" />
             </summary>
             <div className="absolute right-0 z-10 w-48 max-w-[80vw] rounded border border-forest/15 bg-white p-2 shadow-sm">
+              <p className="mobile-account px-2 py-2 text-sm font-semibold">{user.name} · {user.role}</p>
               <Link to="/admin/password" className="flex min-h-11 items-center rounded px-2 text-sm font-semibold hover:bg-forest/5">Change password</Link>
               <button type="button" onClick={signOut} disabled={signingOut} className="flex min-h-11 w-full items-center gap-2 rounded px-2 text-left text-sm font-semibold hover:bg-forest/5">
                 <LogOut aria-hidden="true" size={17} /> {signingOut ? 'Signing out…' : 'Sign out'}

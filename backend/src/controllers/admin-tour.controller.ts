@@ -11,7 +11,9 @@ export function handle(action: (request: Request, response: Response) => Promise
     } catch (error) {
       if (error instanceof ZodError) {
         const issue = error.issues[0]
-        const message = issue?.path.length ? issue.path.join('.') + ': ' + issue.message : 'Unexpected or invalid request fields.'
+        // Zod includes caller-provided property names in unrecognized_keys messages.
+        const message = issue?.path.length && issue.code !== 'unrecognized_keys'
+          ? issue.path.join('.') + ': ' + issue.message : 'Unexpected or invalid request fields.'
         sendError(response, 400, 'VALIDATION_ERROR', message)
       } else if (error instanceof TourError) {
         sendError(response, error.status, error.code, error.message)

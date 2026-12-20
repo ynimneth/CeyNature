@@ -7,8 +7,11 @@
     "effect": "3.22.5"
   },
   "scripts": {
+    "build:public": "tsc -p scripts/tsconfig.json && node scripts/build-public.ts",
+    "preview:public": "node scripts/preview-public.ts",
     "dev:frontend": "vite --config vite.config.ts",
     "dev:backend": "node --watch backend/src/server.ts",
+    "start:production": "node backend/dist/server.js",
     "build:frontend": "tsc -p frontend/tsconfig.json && vite build --config vite.config.ts",
     "build:backend": "tsc -p backend/tsconfig.json",
     "build": "npm run build:frontend && npm run build:backend",

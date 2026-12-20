@@ -5,8 +5,11 @@ module.exports = {
     extend: {
       colors: {
         forest: '#123D35',
-        ivory: '#F7F4EC',
-        nature: '#5B8C3A',
+        ivory: '#FAF8F3',
+        lime: '#D4E86B',
+        sage: '#E4EDE4',
+        charcoal: '#172420',
+        nature: '#38624B',
         gold: '#D6AD65',
       },
       fontFamily: {

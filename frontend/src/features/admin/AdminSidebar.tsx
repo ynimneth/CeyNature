@@ -20,9 +20,9 @@ const business = [
 ]
 
 export function AdminSidebar({ role, onNavigate }: { role: AdminRole; onNavigate?: () => void }) {
-  return <div className="px-5 pb-7 pt-6">
-    <img src={logo} alt="Ceynature Tours" className="mb-4 h-14 w-auto max-w-full object-contain object-left" />
-    <p className="border-b border-ivory/20 pb-5 text-sm font-semibold text-ivory">Admin Workspace</p>
+  return <div className="workspace-nav px-4 pb-7 pt-5">
+    <img width={580} height={238} src={logo} alt="Ceynature Tours" className="mb-4 h-14 w-auto max-w-full object-contain object-left" />
+    <p className="sr-only">Admin Workspace</p>
     <nav aria-label="Admin navigation" className="mt-6">
       <h2 className="px-3 text-xs font-semibold tracking-wide text-ivory/75">Workspace</h2>
       <NavLink end to="/admin" onClick={onNavigate} className={({ isActive }) =>
