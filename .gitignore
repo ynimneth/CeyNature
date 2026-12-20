@@ -7,4 +7,5 @@ backend/src/generated/prisma/
 .env.*
 !.env.example
 /.media-storage/
-
+/dist-public/
+/frontend/src/assets/assets-review/

@@ -11,7 +11,8 @@ import { TourError } from '../services/admin-tour.service.ts'
 import { sendPaginated,sendSuccess } from '../utils/api-response.ts'
 import type { Prisma } from '../generated/prisma/client.ts'
 
-const activityLabels = { ...administrativeActivityLabels, ...businessAuditLabels }
+const activityLabels = { ...administrativeActivityLabels, ...businessAuditLabels,
+  CONTENT_PUBLISHED: 'Editorial content published', CONTENT_WITHDRAWN: 'Editorial content withdrawn' }
 const entities=['Authentication','Session','User','Tour','Destination','Experience','BlogPost','MediaAsset','Customer','Inquiry','FollowUpTask','Supplier'] as const
 const id=z.uuid()
 const query=z.strictObject({

@@ -1,13 +1,110 @@
-import { Menu, X } from 'lucide-react'
-import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import monochromeLogo from '../../assets/brand/ceynature-monochrome-logo.png'
-import whiteLogo from '../../assets/brand/ceynature-white-logo-dark-background.png'
+import { ArrowUpRight, Menu, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import primaryLogo from '../../assets/brand/ceynature-primary-logo.png'
+import lightLogo from '../../assets/brand/ceynature-white-logo-dark-background.png'
 import { Container } from '../ui'
 
 const navItems = [['/tours', 'Tours'], ['/destinations', 'Destinations'], ['/experiences', 'Experiences'], ['/about', 'About'], ['/blog', 'Journal']]
+const explore = [['/tours', 'Journeys'], ['/destinations', 'Destinations'], ['/experiences', 'Experiences'], ['/blog', 'Travel journal']]
+const information = [['/about', 'About'], ['/contact', 'Contact'], ['/privacy', 'Privacy draft'], ['/terms', 'Terms draft'], ['/cancellation', 'Cancellation draft']]
+
+function FloatingHeader() {
+  const [open, setOpen] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const close = () => setOpen(false)
+
+  useEffect(() => {
+    const update = () => header.current?.classList.toggle('is-scrolled', window.scrollY > 48)
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    desktop.addEventListener('change', close)
+    return () => {
+      window.removeEventListener('scroll', update)
+      desktop.removeEventListener('change', close)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    header.current?.querySelector<HTMLAnchorElement>('#mobile-navigation a')?.focus()
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) close()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+    }
+  }, [open])
+
+  const links = <>
+    {navItems.map(([to, label]) => <NavLink key={to} to={to} onClick={close}>{label}</NavLink>)}
+    <NavLink to="/tailor-made" onClick={close}>Tailor your journey <ArrowUpRight size={16} aria-hidden="true" /></NavLink>
+  </>
+  return <header ref={header} className="island-header" onKeyDown={event => {
+    if (event.key === 'Escape' && open) {
+      close()
+      toggle.current?.focus()
+    }
+  }}>
+    <Link to="/" onClick={close} aria-label="Ceynature Tours home">
+      <img src={primaryLogo} width={810} height={458} alt="Ceynature Tours - Sri Lanka Private Journeys" />
+    </Link>
+    <nav className="hidden lg:flex" aria-label="Primary navigation">{links}</nav>
+    <button type="button" ref={toggle} className="grid lg:hidden" aria-label={open ? 'Close menu' : 'Open menu'}
+      aria-expanded={open} aria-controls="mobile-navigation" onClick={() => setOpen(value => !value)}>
+      {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+    </button>
+    <nav id="mobile-navigation" hidden={!open} aria-label="Mobile navigation">{links}</nav>
+  </header>
+}
+
+function FooterLinks({ title, links }: { title: string; links: string[][] }) {
+  return <nav aria-label={title}><h2 className="eyebrow">{title}</h2>
+    {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
+  </nav>
+}
+
+function Footer() {
+  return <footer className="island-footer">
+    <Container className="footer-columns">
+      <div>
+        <Link to="/" aria-label="Ceynature Tours home">
+          <img src={lightLogo} width={580} height={238} alt="Ceynature Tours - Sri Lanka Private Journeys" />
+        </Link>
+        <p className="font-display">Breathe Deep.<br /><em>Discover Sri Lanka.</em></p>
+        <p>Sri Lanka Private Journeys</p>
+      </div>
+      <FooterLinks title="Explore" links={explore} />
+      <FooterLinks title="Information" links={information} />
+    </Container>
+    <Container><div className="footer-note">
+      <span>Copyright {new Date().getFullYear()} Ceynature Tours</span>
+      <span>Prelaunch · Owner review required before publication</span>
+    </div></Container>
+  </footer>
+}
 
 export function SiteLayout() {
-  const [open, setOpen] = useState(false)
-  return <div className="min-h-screen bg-ivory text-forest"><a className="skip-link" href="#main-content">Skip to content</a><header className="border-b border-forest/10 bg-ivory/95 backdrop-blur"><Container className="flex min-h-[5.5rem] items-center justify-between gap-6"><Link to="/" className="flex items-center" aria-label="Ceynature Tours home"><img src={monochromeLogo} alt="Ceynature Tours - Sri Lanka Private Journeys" className="h-14 w-auto max-w-[13rem] object-contain" /></Link><nav className="hidden items-center gap-7 lg:flex" aria-label="Primary navigation">{navItems.map(([to, label]) => <NavLink key={to} to={to} className={({ isActive }) => `text-sm transition hover:text-nature ${isActive ? 'font-semibold text-nature' : 'text-forest/75'}`}>{label}</NavLink>)}<Link to="/tailor-made" className="bg-forest px-4 py-3 text-sm font-semibold text-ivory transition hover:bg-nature">Tailor your journey</Link></nav><button className="inline-flex min-h-11 min-w-11 items-center justify-center border border-forest/20 lg:hidden" aria-expanded={open} aria-controls="mobile-navigation" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((value) => !value)}>{open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</button></Container>{open && <nav id="mobile-navigation" className="border-t border-forest/10 bg-ivory lg:hidden" aria-label="Mobile navigation"><Container className="grid gap-1 py-4">{navItems.map(([to, label]) => <NavLink onClick={() => setOpen(false)} key={to} to={to} className="px-3 py-3 text-sm font-medium">{label}</NavLink>)}<Link onClick={() => setOpen(false)} to="/tailor-made" className="mt-2 bg-forest px-3 py-3 text-sm font-semibold text-ivory">Tailor your journey</Link></Container></nav>}</header><div className="bg-forest px-5 py-2 text-center text-[0.68rem] uppercase tracking-[0.15em] text-ivory/75">Prelaunch preview - Demonstration content only - No bookings or payments</div><main id="main-content" tabIndex={-1}><Outlet /></main><footer className="bg-forest py-14 text-ivory"><Container className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]"><div><Link to="/" className="inline-flex" aria-label="Ceynature Tours home"><img src={whiteLogo} alt="Ceynature Tours - Sri Lanka Private Journeys" className="h-20 w-auto max-w-[15rem] object-contain" /></Link><p className="mt-5 max-w-sm text-sm leading-6 text-ivory/65">Sri Lanka Private Journeys. Thoughtful draft routes for a future, owner-approved launch.</p></div><div><p className="eyebrow text-gold">Explore</p><div className="mt-4 grid gap-3 text-sm text-ivory/75"><Link to="/tours">Journeys</Link><Link to="/destinations">Destinations</Link><Link to="/experiences">Experiences</Link><Link to="/blog">Travel journal</Link></div></div><div><p className="eyebrow text-gold">Information</p><div className="mt-4 grid gap-3 text-sm text-ivory/75"><Link to="/about">About</Link><Link to="/contact">Contact</Link><Link to="/privacy">Privacy draft</Link><Link to="/terms">Terms draft</Link></div></div></Container><Container className="mt-12 flex flex-col justify-between gap-3 border-t border-ivory/15 pt-5 text-xs text-ivory/50 sm:flex-row"><span>Copyright {new Date().getFullYear()} Ceynature Tours</span><span>Prelaunch - Owner review required before publication</span></Container></footer></div>
+  const { pathname, hash } = useLocation()
+  const navigation = useNavigationType()
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (navigation !== 'POP' && !hash) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      main.current?.focus({ preventScroll: true })
+    }
+  }, [pathname, hash, navigation])
+
+  return <div className="travel-site min-h-screen bg-ivory text-forest">
+    <a className="skip-link" href="#main-content">Skip to content</a>
+    <div className="preview-banner">Prelaunch preview · Demonstration content only · No bookings or payments</div>
+    <FloatingHeader key={pathname} />
+    <main id="main-content" ref={main} tabIndex={-1}><Outlet /></main>
+    <Footer />
+  </div>
 }

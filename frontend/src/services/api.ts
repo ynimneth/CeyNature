@@ -1,22 +1,22 @@
 import type { Destination, Experience, JournalPost, Tour } from '../types/content'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1'
+const API_BASE_URL = import.meta.env.PROD ? '/api/v1' : import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1'
 
 type ApiResponse<T> = { success: true; data: T } | { success: false; error: { code: string; message: string } }
 type PaginatedResponse<T> = { success: true; data: T[]; meta: { page: number; limit: number; total: number; totalPages: number } }
 
 type ApiTour = {
   id: string; code: string; slug: string; title: string; shortDescription: string; detailedDescription: string
-  durationDays: number; durationNights: number; category: string; travelStyle: string; coverImage: string | null
-  galleryImages: string[]; highlights: string[]; inclusions: string[]; exclusions: string[]; featured: boolean
+  durationDays: number; durationNights: number; category: string; travelStyle: string
+  highlights: string[]; inclusions: string[]; exclusions: string[]; featured: boolean
   itineraryDays: { dayNumber: number; title: string; description: string; activities: string[]; illustrativeAccommodation: string | null; destination: { name: string; slug: string } | null }[]
 }
 
 export type TourFilters = { query?: string; category?: string; duration?: 'short' | 'medium' | 'long'; destination?: string }
 
-type ApiDestination = { id: string; slug: string; name: string; region: string; shortDescription: string; detailedDescription: string; attractions: string[]; travelSeason: string; imageReferences: string[] }
-type ApiExperience = { id: string; slug: string; title: string; category: string; shortDescription: string; detailedDescription: string; imageReferences: string[] }
-type ApiBlogPost = { id: string; slug: string; title: string; excerpt: string; content: string; coverImage: string | null; category: string; seoTitle: string | null; seoDescription: string | null; publishedAt: string | null }
+type ApiDestination = { id: string; slug: string; name: string; region: string; shortDescription: string; detailedDescription: string; attractions: string[]; travelSeason: string }
+type ApiExperience = { id: string; slug: string; title: string; category: string; shortDescription: string; detailedDescription: string }
+type ApiBlogPost = { id: string; slug: string; title: string; excerpt: string; content: string; category: string; seoTitle: string | null; seoDescription: string | null; publishedAt: string | null }
 
 async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, { signal, headers: { Accept: 'application/json' } })

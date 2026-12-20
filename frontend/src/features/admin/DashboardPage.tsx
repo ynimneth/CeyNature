@@ -1,3 +1,4 @@
+import { animate } from 'motion/mini'
 import { ArrowUpRight, BookOpen, Compass, Map, MapPin, RefreshCw } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -5,13 +6,19 @@ import type { Dashboard } from '../../services/admin-api'
 import type { DashboardContext } from './AdminLayout'
 import { action as adminAction } from './tours/tour-helpers'
 
+function revealMetrics(element: HTMLElement | null) {
+  if (!element || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  const animation = animate(element, { transform: ['translateY(6px)', 'translateY(0)'] }, { duration: 0.25 })
+  return () => animation.cancel()
+}
+
 const collections = [
   { key: 'tours', label: 'Tours', icon: Map },
   { key: 'destinations', label: 'Destinations', icon: MapPin },
   { key: 'experiences', label: 'Experiences', icon: Compass },
   { key: 'journalPosts', label: 'Journal posts', icon: BookOpen },
 ] as const
-const surface = 'rounded-lg border border-forest/15 bg-white'
+const surface = 'workspace-panel rounded-lg border border-forest/15 bg-white'
 const action = adminAction + ' gap-2'
 const number = new Intl.NumberFormat()
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -118,9 +125,9 @@ export function DashboardPage() {
       <button type="button" onClick={reload} className={action}>Retry</button>
     </div>}
 
-    {data && <section aria-label="Content statistics" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    {data && <section ref={revealMetrics} aria-label="Content statistics" className="metrics grid grid-cols-2 gap-3 xl:grid-cols-4">
       {collections.map(({ key, label, icon: Icon }) => <article className={surface + ' min-w-0 p-3 sm:p-4'} key={key}>
-        <Icon aria-hidden="true" size={19} className="mb-2" />
+        <Icon aria-hidden="true" size={19} className="metric-icon" />
         <h2 className="text-sm font-semibold">{key === 'tours' ? <Link className="underline underline-offset-2" to="/admin/tours">{label}</Link> : label}</h2>
         <p className="mt-1 text-2xl font-semibold tabular-nums">{number.format(data.content[key].total)} <span className="text-xs font-normal text-forest/75">total</span></p>
         <p className="mt-1 text-xs text-forest/80">{number.format(data.content[key].published)} published</p>

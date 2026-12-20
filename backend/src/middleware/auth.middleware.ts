@@ -12,7 +12,7 @@ declare module 'express-serve-static-core' {
 export const permissions = {
   accessAdmin: ['OWNER', 'ADMIN', 'EDITOR'],
   editDrafts: ['OWNER', 'ADMIN', 'EDITOR'],
-  publishContent: ['OWNER', 'ADMIN'],
+  publishContent: ['OWNER'],
   manageUsers: ['OWNER'],
   manageBusinessSettings: ['OWNER'],
   viewAuditActivity: ['OWNER'],

@@ -4,10 +4,10 @@ import { useAuth } from '../../auth/AuthContext'
 
 const confirmedNavigation = new WeakSet<MouseEvent>()
 
-const button = 'inline-flex min-h-11 items-center justify-center rounded border bg-white px-3 py-2 text-sm font-semibold text-forest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-100 disabled:text-stone-600'
+const button = 'workspace-button inline-flex min-h-11 items-center justify-center rounded border bg-white px-3 py-2 text-sm font-semibold text-forest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:border-stone-300 disabled:bg-stone-100 disabled:text-stone-600'
 export const action = button + ' border-forest/70 hover:bg-forest/5 active:bg-forest/10'
-export const primary = button + ' border-forest hover:bg-[#E8F0E8] active:bg-[#DCE9DC]'
-export const panel = 'min-w-0 rounded-lg border border-forest/15 bg-white p-4 sm:p-5'
+export const primary = button + ' workspace-primary border-forest hover:bg-[#E8F0E8] active:bg-[#DCE9DC]'
+export const panel = 'workspace-panel min-w-0 rounded-lg border border-forest/15 bg-white p-4 sm:p-5'
 export const input = 'form-control min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest'
 export const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 export function useTourRequest<T>(request: (signal: AbortSignal) => Promise<T>) {

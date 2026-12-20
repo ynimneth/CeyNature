@@ -8,7 +8,10 @@ import { createHash, randomBytes } from 'node:crypto'
 import express from 'express'
 import request from 'supertest'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient } from './generated/prisma/client.ts'
+import { env } from './config/env.ts'
+import { changePublication, decision } from './services/publication.ts'
+import { ledgerQuery, verifyLedger } from './config/ledger.ts'
+import { Prisma, PrismaClient } from './generated/prisma/client.ts'
 import { createApp } from './app.ts'
 import { createAuthController } from './controllers/auth.controller.ts'
 import { requireAuthentication, requirePermission, requireSessionCsrf, requireTrustedOrigin } from './middleware/auth.middleware.ts'
@@ -44,14 +47,32 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
   }
 
   beforeAll(async () => {
+    if (env.DATABASE_URL !== testUrl || !env.PRELAUNCH_MODE || process.env.DATABASE_URL !== testUrl) throw new Error('Matching isolated database configuration required')
     const url = URL.parse(testUrl!)
-    const allowedName = /^\/(?:ceynature_tours_test|ceynature_auth_test_[a-z0-9_]+)$/
-    if (!url || !['postgres:', 'postgresql:'].includes(url.protocol)
+    const allowedName = /^\/ceynature_disposable_v1$/
+    if (process.env.NODE_ENV !== 'test' || process.env.CONFIRM_DISPOSABLE !== 'ceynature_disposable_v1' ||
+      !url || url.username !== 'ceynature_disposable_runner' || !url.password || !['postgres:', 'postgresql:'].includes(url.protocol)
       || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
       || !allowedName.test(url.pathname) || url.search || url.hash) {
       throw new Error('An isolated local auth test database URL without query parameters or a fragment is required')
     }
-    db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }) })
+    db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href, async onConnect(client) {
+      const check = await client.query(`SELECT (current_database()='ceynature_disposable_v1'
+        AND current_schema()='public' AND current_user='ceynature_disposable_runner'
+        AND session_user=current_user AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
+        AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member=r.oid)
+        AND NOT has_schema_privilege('public','CREATE')
+        AND NOT has_table_privilege('public._prisma_migrations','INSERT,UPDATE,DELETE,TRUNCATE')
+        AND NOT EXISTS (SELECT FROM pg_tables WHERE schemaname='public' AND tableowner=current_user)
+        AND (inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1'))
+        AS approved FROM pg_roles r WHERE rolname=current_user`)
+      if (check.rows[0]?.approved !== true) throw new Error('Invalid disposable identity')
+      verifyLedger((await client.query(ledgerQuery)).rows)
+    } }) })
+    for (const model of Object.values(Prisma.ModelName)) {
+      const rows = await db.$queryRaw<unknown[]>(Prisma.sql`SELECT 1 FROM ${Prisma.raw('public."' + model + '"')} LIMIT 1`)
+      if (rows.length) throw new Error('Disposable target must be empty')
+    }
     const [target] = await db.$queryRaw<[{ database: string; schema: string }]>`
       SELECT current_database() AS database, current_schema() AS schema
     `
@@ -236,11 +257,22 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
     const slug = 'dashboard-fixture-' + randomBytes(8).toString('hex')
     const posts = (['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const).map(publicationStatus => ({
       slug: slug + '-' + publicationStatus.toLowerCase(), title: 'Synthetic journal', excerpt: 'Fixture',
-      content: 'Fixture', category: 'Fixture', publicationStatus,
+      content: 'Fixture', category: 'Fixture', coverImage: 'private-fixture-key', publicationStatus,
     }))
     const journal = await db.blogPost.groupBy({ by: ['publicationStatus'], _count: { _all: true } })
     await db.blogPost.createMany({ data: posts })
     try {
+      // These fixtures have no creation audit events. Public API uses DATABASE_URL.
+      const listing = await request(dashboard).get('/api/v1/blog').query({ search: 'Synthetic journal' }).expect(200)
+      expect(listing.body.data.map((item: { slug: string }) => item.slug)).toEqual([slug + '-published'])
+      expect(listing.body.meta.total).toBe(1)
+      expect(JSON.stringify(listing.body)).not.toContain('private-fixture-key')
+      for (const post of posts) {
+        const response = await request(dashboard).get('/api/v1/blog/' + post.slug)
+          .expect(post.publicationStatus === 'PUBLISHED' ? 200 : 404)
+        if (post.publicationStatus === 'PUBLISHED') expect(response.body.data.slug).toBe(post.slug)
+        expect(JSON.stringify(response.body)).not.toContain('private-fixture-key')
+      }
       await db.auditLog.createMany({ data: [
         ...Array.from({ length: 11 }, (_, index) => ({
           action: 'LOGIN_SUCCESS', entityType: 'Authentication', createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
@@ -481,8 +513,12 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
           const linked = await db.tour.create({ data: { slug, code: slug, title: 'Fixture tour', shortDescription: 'Fixture', detailedDescription:'Fixture',
             durationDays: 1, durationNights: 0, category:'Fixture', travelStyle:'Fixture', galleryImages: [], highlights: [], inclusions: [], exclusions: [],
             itineraryDays:{create:{title:'Fixture',description:'Fixture',dayNumber:1,sortOrder:1,activities:[],destinationId:created.id}} } })
-          const publicTour = await request(fixtureApp).get('/api/v1/tours/' + slug).expect(200)
-          expect(publicTour.body.data.itineraryDays[0].destination).toBeNull()
+          await request(fixtureApp).get('/api/v1/tours/' + slug).expect(404)
+          await db.tour.update({ where: { id: linked.id }, data: { publicationStatus: 'PUBLISHED' } })
+          // A published parent cannot expose an unpublished destination through day text.
+          await request(fixtureApp).get('/api/v1/tours/' + slug).expect(404)
+          const listing = await request(fixtureApp).get('/api/v1/tours?search=Fixture').expect(200)
+          expect(listing.body.meta.total).toBe(0)
           const viaFilter = await request(fixtureApp).get('/api/v1/tours?destination=Admin%20fixture').expect(200)
           expect(viaFilter.body.data.some((item: { slug: string }) => item.slug === slug)).toBe(false)
           await owner.mutate('post', target + '/archive', { version: updated.updatedAt }).expect(409)
@@ -702,10 +738,14 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
       const attached=(await attach(mediaId,tour.updatedAt.toISOString()).expect(200)).body.data
       await post(target+'/archive',owner).send({version:uploaded.updatedAt}).expect(409)
       expect((await db.tour.findUniqueOrThrow({where:{id:tour.id}})).coverMediaId).toBe(mediaId)
+      await request(mediaApp).get('/api/v1/tours/'+slug).expect(404)
+      await db.tour.update({where:{id:tour.id},data:{publicationStatus:'PUBLISHED'}})
       const publicTour=await request(mediaApp).get('/api/v1/tours/'+slug).expect(200)
       expect(publicTour.body.data).not.toHaveProperty('coverMediaId')
       expect(JSON.stringify(publicTour.body)).not.toContain(mediaId)
-      await attach(null,attached.updatedAt).expect(200)
+      const draft=await db.tour.update({where:{id:tour.id},data:{publicationStatus:'DRAFT'}})
+      expect(attached.updatedAt).toBeDefined()
+      await attach(null,draft.updatedAt.toISOString()).expect(200)
       const archived=(await post(target+'/archive',owner).send({version:uploaded.updatedAt}).expect(200)).body.data
       const current=await db.tour.findUniqueOrThrow({where:{id:tour.id}})
       await attach(mediaId,current.updatedAt.toISOString()).expect(409)
@@ -883,5 +923,61 @@ describe.skipIf(!testUrl)('authentication with isolated PostgreSQL', () => {
       ])
     }
   }, 15000)
+
+  it('publishes and withdraws four synthetic records with dependency, visibility and audit checks', async () => {
+    const owner = await db.user.findUniqueOrThrow({ where: { email: ownerEmail } })
+    const editor = await db.user.findUniqueOrThrow({ where: { email: editorEmail } })
+    const nonce = randomBytes(6).toString('hex')
+    const slug = 'review-' + nonce
+    const title = 'Fixture ' + nonce
+    const shared = { slug, shortDescription: title, detailedDescription: title }
+    const [destination, experience, journal, tour] = await db.$transaction([
+      db.destination.create({ data: { ...shared, name: title, region: 'Test', travelSeason: 'Test', attractions: [], imageReferences: [] } }),
+      db.experience.create({ data: { ...shared, title, category: 'Test', imageReferences: [] } }),
+      db.blogPost.create({ data: { slug, title, excerpt: title, content: title, category: 'Test' } }),
+      db.tour.create({ data: { ...shared, title, code: 'TEST-' + nonce.toUpperCase(), durationDays: 1,
+        durationNights: 0, travelStyle: 'Test', category: 'Test', highlights: [], inclusions: [], exclusions: [], galleryImages: [] } }),
+    ])
+    const records = { destinations: destination, experiences: experience, journal, tours: tour }
+    type Kind = keyof typeof records
+    const publish = (kind: Kind) => decision.parse({ kind, id: records[kind].id, slug,
+      version: records[kind].updatedAt.toISOString(), action: 'PUBLISH', approvedFacts: true,
+      approvedImageRights: true, informationalOnly: true, reviewId: 'SYNTHETIC-ONLY' })
+    const visible = async (kind: Kind, expected: boolean) => {
+      const path = '/api/v1/' + (kind === 'journal' ? 'blog' : kind)
+      await request(app).get(path + '/' + slug).expect(expected ? 200 : 404)
+      const list = await request(app).get(path).query({ search: nonce }).expect(200)
+      expect(list.body.meta.total).toBe(expected ? 1 : 0)
+      expect(list.body.data.map((item: { id: string }) => item.id)).toEqual(expected ? [records[kind].id] : [])
+    }
+    const changes = new Map<Kind, ReturnType<typeof decision.parse>>()
+    try {
+      await db.itineraryDay.create({ data: { tourId: tour.id, destinationId: destination.id, dayNumber: 1,
+        sortOrder: 1, title, description: title, activities: [] } })
+      await expect(changePublication(publish('tours'), owner.id)).rejects.toMatchObject({ status: 409 })
+      await expect(changePublication(publish('destinations'), editor.id)).rejects.toMatchObject({ status: 409 })
+      for (const kind of Object.keys(records) as Kind[]) {
+        await visible(kind, false)
+        const result = await changePublication(publish(kind), owner.id)
+        await expect(changePublication(publish(kind), owner.id)).rejects.toMatchObject({ status: 409 })
+        changes.set(kind, decision.parse({ kind, id: result.id, slug, version: result.updatedAt.toISOString(), action: 'WITHDRAW' }))
+        await visible(kind, true)
+      }
+      await expect(changePublication(changes.get('destinations')!, owner.id)).rejects.toMatchObject({ status: 409 })
+      await visible('tours', true)
+      for (const kind of [...changes.keys()].reverse()) {
+        await changePublication(changes.get(kind)!, owner.id)
+        await visible(kind, false)
+        const events = await db.auditLog.findMany({ where: { entityId: records[kind].id, actorId: owner.id } })
+        expect(events.map(event => event.action).sort()).toEqual(['CONTENT_PUBLISHED', 'CONTENT_WITHDRAWN'])
+      }
+    } finally {
+      await db.$transaction([
+        db.itineraryDay.deleteMany({ where: { tourId: tour.id } }),
+        db.tour.delete({ where: { id: tour.id } }), db.destination.delete({ where: { id: destination.id } }),
+        db.experience.delete({ where: { id: experience.id } }), db.blogPost.delete({ where: { id: journal.id } }),
+      ])
+    }
+  }, 30000)
 
 })

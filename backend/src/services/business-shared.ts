@@ -39,7 +39,10 @@ export async function businessWrite<T>(db: PrismaClient, perform: (tx: Prisma.Tr
         SELECT current_database() AS database, current_schema() AS schema,
           (inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') AS loopback
       `
-      if (!target?.loopback || target.schema !== 'public' || target.database !== 'ceynature_auth_test_phase04b') {
+      const expected = env.NODE_ENV === 'test'
+        ? (process.env.CONFIRM_DISPOSABLE === 'ceynature_disposable_v1' ? 'ceynature_disposable_v1' : null)
+        : 'ceynature_auth_test_phase04b'
+      if (!target?.loopback || target.schema !== 'public' || target.database !== expected) {
         throw new TourError(403, 'BUSINESS_WRITE_DISABLED', 'Business changes are available only in isolated synthetic testing.')
       }
       return perform(tx)

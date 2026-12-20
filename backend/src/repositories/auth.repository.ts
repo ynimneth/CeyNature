@@ -1,3 +1,4 @@
+import { env } from '../config/env.ts'
 import { getPrismaClient } from '../services/prisma.ts'
 import type { Prisma, PrismaClient } from '../generated/prisma/client.ts'
 
@@ -50,6 +51,7 @@ export function createAuthRepository(client: () => PrismaClient = getPrismaClien
     bootstrap: (data: { name: string; email: string; passwordHash: string }) => client().$transaction(async tx => {
       // READ COMMITTED lets the subsequent lookup see the last lock holder's commit.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(17482561, 1)`
+      if (env.proxies.length && (await tx.user.count() || await tx.session.count() || await tx.auditLog.count())) return false
       if (await tx.user.findFirst({ where: { role: 'OWNER' }, select: { id: true } })) return false
       const owner = await tx.user.create({ data: { ...data, role: 'OWNER' }, select: { id: true } })
       await audit(tx, 'OWNER_BOOTSTRAPPED', owner.id)
